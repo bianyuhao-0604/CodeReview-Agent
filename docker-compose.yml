@@ -1,0 +1,19 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - ./data:/app/data
+  web:
+    build:
+      context: apps/web
+    ports:
+      - "127.0.0.1:5173:5173"
+    depends_on:
+      - api
+    environment:
+      API_TARGET: http://api:8000
+
