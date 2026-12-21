@@ -13,11 +13,26 @@ class Snippet(BaseModel):
 
 
 class ModelSettings(BaseModel):
-    provider: Literal["mock", "openai_compatible"] = "mock"
+    provider: Literal["mock", "openai_compatible", "openai_responses", "anthropic", "gemini"] = (
+        "mock"
+    )
     base_url: str = "https://api.openai.com/v1"
     model: str = "mock-v1"
     reasoning_effort: Literal["auto", "low", "medium", "high"] = "auto"
     reasoning_supported: bool = False
+    reasoning_mode: Literal[
+        "unknown",
+        "effort",
+        "deepseek",
+        "qwen_budget",
+        "thinking_toggle",
+        "claude_adaptive",
+        "claude_budget",
+        "gemini_level",
+        "gemini_budget",
+    ] = "unknown"
+    token_limit_field: Literal["auto", "max_tokens", "max_completion_tokens"] = "auto"
+    max_tokens: int = Field(default=8192, ge=2048, le=65536)
     api_key: str = Field(default="", max_length=4096)
 
 

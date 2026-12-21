@@ -6,3 +6,7 @@ Live model validation requires an explicitly supplied model endpoint and credent
 
 
 A separate locked uv environment was created from scratch and all 20 backend tests passed there. The pnpm lockfile and uv lockfile are included.
+
+## Provider compatibility update
+
+65 backend tests passed and one explicit live smoke test was skipped. Mock HTTP contract tests cover Chat Completions, Responses, Anthropic Messages and Gemini GenerateContent, including their review-engine workflows, capability mapping, model listing, credential switching and safe errors. TypeScript, Vite build, Vitest and two Playwright flows passed. No live paid model request was made.

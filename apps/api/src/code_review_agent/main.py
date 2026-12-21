@@ -10,6 +10,8 @@ from fastapi.responses import JSONResponse, PlainTextResponse, StreamingResponse
 
 from .contracts import ModelSettings, ReviewRequest, Snippet
 from .ingestion import MAX_ARCHIVE, import_zip, source_file
+from .model_catalog import presets as provider_presets
+from .provider_http import ProviderError, base_url, requires_key, validate_connection
 from .providers import provider_for
 from .rag import index
 from .review import TERMINAL, ReviewEngine
@@ -33,7 +35,7 @@ def create_app(repo=None):
                 "code": "not_found" if missing else "invalid_request",
                 "message": "资源不存在" if missing else str(exc),
                 "request_id": uuid.uuid4().hex,
-                "retryable": False,
+                "retryable": isinstance(exc, ProviderError) and exc.retryable,
                 "details": [],
             },
         )
@@ -68,24 +70,21 @@ def create_app(repo=None):
 
     @app.get(p + "/providers/presets")
     async def presets():
-        return [
-            {"name": name, "base_url": url}
-            for name, url in [
-                ("OpenAI", "https://api.openai.com/v1"),
-                ("DeepSeek", "https://api.deepseek.com"),
-                ("通义千问", "https://dashscope.aliyuncs.com/compatible-mode/v1"),
-                ("Kimi", "https://api.moonshot.cn/v1"),
-                ("智谱", "https://open.bigmodel.cn/api/paas/v4"),
-            ]
-        ]
+        return provider_presets()
 
     @app.get(p + "/session/model-settings")
     async def get_settings(request: Request):
         value = settings(request)
-        return {**value.model_dump(exclude={"api_key"}), "configured": bool(value.api_key)}
+        return {
+            **value.model_dump(exclude={"api_key"}),
+            "configured": bool(value.api_key),
+            "requires_key": requires_key(value),
+        }
 
     @app.put(p + "/session/model-settings")
     async def put_settings(value: ModelSettings, request: Request, response: Response):
+        if value.provider != "mock":
+            base_url(value)
         old = settings(request)
         sid = request.cookies.get("review_session")
         if not sid or sid not in sessions:
@@ -94,7 +93,11 @@ def create_app(repo=None):
             value.api_key = old.api_key
         sessions[sid] = (time.monotonic() + 3600, value)
         response.set_cookie("review_session", sid, httponly=True, samesite="strict", max_age=3600)
-        return {**value.model_dump(exclude={"api_key"}), "configured": bool(value.api_key)}
+        return {
+            **value.model_dump(exclude={"api_key"}),
+            "configured": bool(value.api_key),
+            "requires_key": requires_key(value),
+        }
 
     @app.delete(p + "/session/credentials")
     async def clear(request: Request):
@@ -105,6 +108,11 @@ def create_app(repo=None):
     async def test(request: Request):
         value = settings(request)
         return await provider_for(value).health_check(value)
+
+    @app.get(p + "/providers/models")
+    async def models(request: Request):
+        value = settings(request)
+        return await provider_for(value).list_models(value)
 
     @app.get(p + "/projects")
     async def projects():
@@ -174,8 +182,8 @@ def create_app(repo=None):
     @app.post(p + "/reviews")
     async def start(value: ReviewRequest, request: Request):
         config = settings(request)
-        if config.provider != "mock" and not config.api_key:
-            raise ValueError("请先配置 API Key")
+        if config.provider != "mock":
+            validate_connection(config)
         if any(repo.review(r)["project_id"] == value.project_id for r in engine.tasks):
             raise ValueError("项目已有运行任务")
         return {"id": engine.start(value.project_id, config.model_copy(deep=True))}

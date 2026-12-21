@@ -3,6 +3,7 @@ import hashlib
 import time
 import uuid
 
+from .provider_http import ProviderError
 from .providers import local_rules, provider_for
 from .rag import index, retrieve
 from .static_analysis import ruff_candidates
@@ -117,11 +118,11 @@ class ReviewEngine:
                             for attempt in range(2):
                                 try:
                                     candidates = await asyncio.wait_for(
-                                        adapter.complete(settings, category, chunk, evidence), 60
+                                        adapter.complete(settings, category, chunk, evidence), 180
                                     )
                                     break
-                                except Exception:
-                                    if attempt:
+                                except ProviderError as exc:
+                                    if attempt or not exc.retryable:
                                         raise
                             output.extend(
                                 (c, evidence, name) for c in candidates if c.category == category
@@ -132,9 +133,10 @@ class ReviewEngine:
                         duration=round(time.monotonic() - start, 2),
                         count=len(output),
                     )
-                except Exception:  # noqa: BLE001 - isolate workflow failures from other tasks
+                except Exception as exc:  # noqa: BLE001 - isolate workflow failures from other tasks
                     result["failures"].append(name)
-                    emit("agent.failed", agent=name, reason="审查失败")
+                    reason = str(exc) if isinstance(exc, ProviderError) else "审查失败"
+                    emit("agent.failed", agent=name, reason=reason)
                 return output
 
             emit("agent.started", agent="static_analysis")

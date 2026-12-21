@@ -22,7 +22,7 @@ pnpm dev
 
 Windows 当前工作区也可运行 `powershell -ExecutionPolicy Bypass -File scripts/start-local.ps1` 启动。Docker 用户可运行 `docker compose up --build`（本地未验证）。
 
-打开 http://127.0.0.1:5173，选择「体验多语言 Demo」并开始检查。默认 Demo / Mock，确定性本地规则生成审查候选。真实调用可在模型设置里选择 OpenAI Compatible、输入模型名和密钥，通过测试连接检查服务。
+打开 http://127.0.0.1:5173，选择「体验多语言 Demo」并开始检查。默认 Demo / Mock，确定性本地规则生成审查候选。真实调用可在模型设置中选择国内、国际或本地模型预设，查询模型列表、填写 API Key 和模型 ID，然后测试连接。
 
 ## 架构
 
@@ -35,10 +35,14 @@ flowchart LR
   RAG --> Agents[Parallel category agents]
   Agents --> Verify[Evidence verification]
   Verify --> Reports[JSON and Markdown]
-  Agents --> Provider[Mock / OpenAI compatible]
+  Agents --> Provider[Mock / OpenAI Chat / Responses / Claude / Gemini]
 ```
 
 结构化解析：Python、JavaScript、TypeScript、Java、Go。C/C++、C#、Rust、PHP、Ruby 使用文本行窗口。grammar 不可用或解析失败会降级。Embedding 为本地确定性 token hashing，向量使用 SQLite 持久化与 sqlite-vec 余弦排序（不可加载时使用 Python 余弦排序），FTS5 BM25 结合 RRF。
+
+## 模型兼容性
+
+国内支持 DeepSeek、通义千问 Qwen、Kimi、智谱 GLM、MiniMax、豆包、混元、千帆及硅基流动等 OpenAI-compatible 服务。国际支持 OpenAI Chat/Responses、Claude Messages、Gemini GenerateContent、Grok、Mistral、Groq 和 OpenRouter；本地支持 Ollama、LM Studio、vLLM。提供服务商预设、自定义端点、模型列表和推理参数能力声明。详见 [模型适配指南](docs/model-providers.md)。
 
 ## 验证
 
@@ -52,13 +56,15 @@ pnpm test
 
 ## 实测结果
 
-本地通过 20 项后端测试、Mypy、Ruff、TypeScript 生产构建、1 项 Vitest 测试和 1 项 Edge Playwright 主流程测试。固定 Mock 样例命中预期问题 3/3，合并重复问题 3 条，检索到预期定义。详情见 [验证记录](docs/verification.md)。
+本地通过 65 项后端测试（1 项真实付费模型 smoke test 默认跳过）、Mypy、Ruff、TypeScript 生产构建、1 项 Vitest 测试和 2 项 Edge Playwright 测试。固定 Mock 样例命中预期问题 3/3，合并重复问题 3 条，检索到预期定义。详情见 [验证记录](docs/verification.md)。
 
 ## 已知限制
 
-本地单用户原型。原生 Anthropic/Gemini、远程 Embedding、完整覆盖率及更多浏览器场景属于待完成项目。兼容端点允许自定义，默认能力未知，明确声明支持才映射 reasoning_effort。模型的实际审查能力需真实凭据验证。代码在本地 SQLite 保存，远程模型调用发送必要代码片段。未经部署安全设计不应公开服务。上传项目代码不会被执行。
+本地单用户原型。远程 Embedding、完整覆盖率及更多浏览器场景属于待完成项目。兼容端点允许自定义，默认能力未知，按协议及具体模型声明映射推理参数。模型的实际审查能力需真实凭据验证。代码在本地 SQLite 保存，远程模型调用发送必要代码片段。未经部署安全设计不应公开服务。上传项目代码不会被执行。
 
 MIT License.
+
+
 
 
 
