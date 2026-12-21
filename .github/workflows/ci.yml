@@ -9,7 +9,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
-      - run: uv sync
+      - run: uv sync --locked
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run mypy src
@@ -43,7 +43,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - run: uv sync
+      - run: uv sync --locked
         working-directory: apps/api
       - run: uv run uvicorn code_review_agent.main:app --host 127.0.0.1 --port 8000 > /tmp/review-api.log 2>&1 &
         working-directory: apps/api
@@ -53,4 +53,5 @@ jobs:
         working-directory: apps/web
       - run: pnpm e2e
         working-directory: apps/web
+
 

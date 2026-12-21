@@ -9,7 +9,9 @@ test("Mock review workbench",async({page})=>{
  await page.getByRole("button",{name:/循环边界越界/}).click();
  await expect(page.getByText("源代码证据",{exact:true})).toBeVisible();
  await expect(page.getByRole("link",{name:"JSON",exact:true})).toBeVisible();
+ if(process.env.DEMO_SCREENSHOT) await page.screenshot({path:process.env.DEMO_SCREENSHOT,fullPage:true});
  await page.getByRole("button",{name:"智能体",exact:true}).click();
  await expect(page.getByText("review.completed",{exact:true})).toBeVisible();
 });
+
 

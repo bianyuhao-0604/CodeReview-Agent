@@ -19,3 +19,5 @@ test-results/
 .pnpm-store/
 .pip-tmp/
 *.sqlite3
+.uv-tools/
+.uv-cache/

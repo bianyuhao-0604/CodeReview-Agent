@@ -2,6 +2,8 @@
 
 本地多语言代码审查工作台，安全导入代码、混合检索、异步审查与证据校验。
 
+![Mock 审查工作台](docs/assets/workbench.png)
+
 ## 快速开始
 
 安装 Python 3.11+、uv、Node.js 和 pnpm。从仓库根目录启动两个终端。
@@ -57,6 +59,7 @@ pnpm test
 本地单用户原型。原生 Anthropic/Gemini、远程 Embedding、完整覆盖率及更多浏览器场景属于待完成项目。兼容端点允许自定义，默认能力未知，明确声明支持才映射 reasoning_effort。模型的实际审查能力需真实凭据验证。代码在本地 SQLite 保存，远程模型调用发送必要代码片段。未经部署安全设计不应公开服务。上传项目代码不会被执行。
 
 MIT License.
+
 
 
 

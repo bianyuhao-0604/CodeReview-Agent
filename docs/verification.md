@@ -4,3 +4,5 @@ The initial implementation was validated using the local runtime and installed d
 
 Live model validation requires an explicitly supplied model endpoint and credential. CI has been configured locally; hosted execution is pending.
 
+
+A separate locked uv environment was created from scratch and all 20 backend tests passed there. The pnpm lockfile and uv lockfile are included.
