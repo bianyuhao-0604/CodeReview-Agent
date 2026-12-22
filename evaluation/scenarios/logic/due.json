@@ -1,0 +1,1 @@
+{"id":"logic-due","category":"logic","task":"Fix deadline logic so completed tasks are never overdue.","path":"server/src/domain.ts","old":"status !== \"done\"","defect":"status === \"done\""}

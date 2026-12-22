@@ -1,0 +1,1 @@
+{"id":"ui-mobile","category":"ui","task":"Fix task page columns on mobile widths below 700 pixels without changing desktop layout.","path":"client/src/layout.ts","old":"return width < 700 ? 1 : 2;","defect":"return width < 700 ? 2 : 2;"}

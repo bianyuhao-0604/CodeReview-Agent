@@ -1,0 +1,1 @@
+{"id":"db-pagination","category":"database","task":"Fix MongoDB pagination offset so page 1 starts at zero and page 2 starts after one page.","path":"server/src/domain.ts","old":"skip:(p-1)*s","defect":"skip:p*s"}
