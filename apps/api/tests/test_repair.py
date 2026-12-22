@@ -323,6 +323,29 @@ def test_test_result_rejects_empty_pass():
         RunnerResult(status="passed", passed=0, message="empty")
 
 
+def test_mongo_infrastructure_retries_once():
+    from code_review_agent.repair import DockerRunner
+
+    class FixtureRunner(DockerRunner):
+        def __init__(self):
+            self.calls = 0
+
+        async def _run_once(self, folder):
+            self.calls += 1
+            if self.calls == 1:
+                return RunnerResult(
+                    status="blocked", message="Disposable MongoDB did not become ready"
+                )
+            return RunnerResult(status="passed", passed=25, message="Fixture passes")
+
+    runner = FixtureRunner()
+    result = asyncio.run(runner.run(None))
+    assert runner.calls == 2
+    assert result.status == "passed"
+    assert result.infrastructure_retries == 1
+    assert result.infrastructure_retry_reason == "Disposable MongoDB did not become ready"
+
+
 def test_eval_summary_excludes_credentials(monkeypatch, tmp_path):
     from fastapi.testclient import TestClient
 

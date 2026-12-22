@@ -97,15 +97,17 @@ def register_repair_routes(app, repo, settings):
     async def evaluations():
         data_root = (ROOT / "data").resolve()
         names = (
-            "repair-evaluation",
-            "repair-evaluation-representative",
             "repair-evaluation-final",
+            "repair-evaluation-live-final",
+            "repair-evaluation-live-representative",
+            "repair-evaluation-retry",
+            "repair-evaluation-representative",
             "repair-evaluation-final-wsl-first-pass",
+            "repair-evaluation-final-wsl-second-pass",
+            "repair-evaluation",
             "repair-evaluation-live",
             "repair-evaluation-live-small-output",
             "repair-evaluation-live-comparison",
-            "repair-evaluation-live-representative",
-            "repair-evaluation-live-final",
             "repair-evaluation-live-reranked",
             "repair-evaluation-live-focused",
         )

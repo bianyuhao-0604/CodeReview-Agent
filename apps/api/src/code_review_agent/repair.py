@@ -70,6 +70,8 @@ class TestResult(BaseModel):
     failures: list[str] = Field(default_factory=list, max_length=40)
     regression_failed: int | None = None
     database_observation: dict[str, int] | None = None
+    infrastructure_retries: int = Field(default=0, ge=0, le=1)
+    infrastructure_retry_reason: str | None = None
 
     @model_validator(mode="after")
     def validate_passed(self):
@@ -299,9 +301,24 @@ def mock_edits(files):
 
 
 class DockerRunner:
-    protocol_version = "mongo-readiness-v2"
+    protocol_version = "mongo-readiness-retry-v3"
 
     async def run(self, folder):
+        result = await self._run_once(folder)
+        if result.status == "blocked" and result.message.startswith(
+            (
+                "Disposable MongoDB did not become ready",
+                "Disposable MongoDB is unreachable",
+                "Disposable MongoDB container could not start",
+            )
+        ):
+            first_reason = result.message
+            result = await self._run_once(folder)
+            result.infrastructure_retries = 1
+            result.infrastructure_retry_reason = first_reason
+        return result
+
+    async def _run_once(self, folder):
         docker = find_docker()
         if not docker:
             return TestResult(
@@ -379,9 +396,21 @@ class DockerRunner:
                     break
                 await asyncio.sleep(1)
             else:
-                return TestResult(
-                    status="blocked", message="Disposable MongoDB did not become ready"
-                )
+                message = "Disposable MongoDB did not become ready"
+                try:
+                    code, state = await command(
+                        "inspect",
+                        "--format",
+                        "{{.State.Status}}; oom={{.State.OOMKilled}}; exit={{.State.ExitCode}}",
+                        mongo,
+                    )
+                    if code == 0:
+                        message += (
+                            " (" + state.decode("ascii", errors="replace").strip()[:100] + ")"
+                        )
+                except TimeoutError:
+                    pass
+                return TestResult(status="blocked", message=message)
             code, stdout = await command(
                 "run",
                 "--rm",

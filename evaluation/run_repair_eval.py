@@ -79,6 +79,11 @@ def summarize(results):
                 "mean_iterations": round(
                     mean(r["metrics"]["iterations"] for r in runs), 3
                 ),
+                "infrastructure_retries": sum(
+                    t.get("infrastructure_retries", 0)
+                    for r in runs
+                    for t in [r.get("baseline_test", {}), *r["tests"]]
+                ),
             }
         )
     return rows
@@ -98,7 +103,7 @@ def report(output, results, settings, conditions):
         writer.writeheader()
         writer.writerows(rows)
     note = f"# Repair benchmark\n\nProvider: {settings.provider} / {settings.model}\n\n"
-    note += "| Strategy | Runs | Verified | Failed | Blocked | Cancelled | Verification | Success | Test pass | Test execution | Regression | Mean seconds | Tokens | Mean tools | Mean iterations |\n|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|\n"
+    note += "| Strategy | Runs | Verified | Failed | Blocked | Cancelled | Verification | Success | Test pass | Test execution | Regression | Mean seconds | Tokens | Mean tools | Mean iterations | Infra retries |\n|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|\n"
     for row in rows:
 
         def display(key, row):
@@ -167,6 +172,7 @@ async def main(argv=None, settings_override=None, on_progress=None):
             "comparison",
             "reranked",
             "focused",
+            "retry",
             "final",
         ),
     )

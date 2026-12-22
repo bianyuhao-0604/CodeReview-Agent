@@ -2,7 +2,7 @@ import {useEffect,useState} from "react";
 
 type Project={id:string;name:string};
 type Scenario={id:string;category:string;task:string};
-type TestResult={status:string;passed:number;failed:number;message:string;failures?:string[];regression_failed?:number|null};
+type TestResult={status:string;passed:number;failed:number;message:string;failures?:string[];regression_failed?:number|null;infrastructure_retries?:number;infrastructure_retry_reason?:string|null};
 type Evidence={file_path:string;symbol:string;start_line:number;end_line:number;snippet:string;retrieval_methods:string[]};
 type Repair={id:string;scenario:string;project_id?:string;strategy:string;provider:string;model:string;state:string;task:string;events:{event_id:number;agent:string;tool:string;summary:string;timestamp:number}[];patch:string;tests:TestResult[];baseline_test?:TestResult;baseline_expected_failure?:boolean;retrieval_evidence?:Evidence[];metrics:Record<string,number>;error?:string};
 type Evaluation={id:string;conditions:Record<string,string|number|null>;rows:Record<string,string>[]};
@@ -18,7 +18,7 @@ async function request<T>(path:string,method="GET",body?:unknown):Promise<T>{
  return data;
 }
 function TestDetails({title,result}:{title:string;result:TestResult}){
- return <div className="test-detail"><strong>{title} · {result.status}</strong><p>{result.passed} passed / {result.failed} failed · {result.message}</p>{result.failures?.length?<ul>{result.failures.map((failure,i)=><li key={i}>{failure}</li>)}</ul>:null}{result.regression_failed!=null&&<small>新增失败 {result.regression_failed}</small>}</div>
+ return <div className="test-detail"><strong>{title} · {result.status}</strong><p>{result.passed} passed / {result.failed} failed · {result.message}</p>{result.failures?.length?<ul>{result.failures.map((failure,i)=><li key={i}>{failure}</li>)}</ul>:null}{result.regression_failed!=null&&<small>新增失败 {result.regression_failed}</small>}{!!result.infrastructure_retries&&<p>隔离环境重试 {result.infrastructure_retries} 次 · {result.infrastructure_retry_reason}</p>}</div>
 }
 function EvaluationChart({reports}:{reports:Evaluation[]}){
  const [selected,setSelected]=useState("");
@@ -28,7 +28,7 @@ function EvaluationChart({reports}:{reports:Evaluation[]}){
  return <div className="eval-chart"><label>实验批次<select value={report.id} onChange={e=>setSelected(e.target.value)}>{reports.map(r=><option key={r.id} value={r.id}>{r.id}</option>)}</select></label><p className="subtitle">{String(report.conditions.model)} · Token {String(report.conditions.token_budget??"N/A")} · 时间 {String(report.conditions.time_budget??"N/A")}s · 输出上限 {String(report.conditions.max_output_tokens??"N/A")}</p>
  <div className="chart-legend"><span className="verified">Verified</span><span className="failed">Failed</span><span className="blocked">Blocked</span><span className="cancelled">Cancelled</span></div>
  {report.rows.map(row=><div key={row.strategy} className="chart-row"><strong>{row.strategy}</strong><div className="chart-bar">{["verified","failed","blocked","cancelled"].map(k=><span key={k} className={k} style={{width:(Number(row[k]||0)/Math.max(1,Number(row.runs))*100)+"%"}} title={k+" "+(row[k]||0)}>{Number(row[k])||""}</span>)}</div><small>{row.runs} 次</small></div>)}
- <div className="eval-scroll"><table className="experiment-table"><thead><tr><th>策略</th><th>全量验证率</th><th>已执行成功率</th><th>测试通过</th><th>测试执行率</th><th>回归率</th><th>秒</th><th>Token</th><th>工具</th><th>迭代</th></tr></thead><tbody>{report.rows.map(r=><tr key={r.strategy}><td>{r.strategy}</td><td>{rate(r.verification_rate)}</td><td>{rate(r.success_rate)}</td><td>{rate(r.test_pass_rate)}</td><td>{rate(r.test_execution_rate)}</td><td>{rate(r.regression_rate)}</td><td>{r.mean_seconds}</td><td>{r.reported_tokens||"N/A"}</td><td>{r.mean_tool_calls||"N/A"}</td><td>{r.mean_iterations}</td></tr>)}</tbody></table></div>
+ <div className="eval-scroll"><table className="experiment-table"><thead><tr><th>策略</th><th>全量验证率</th><th>已执行成功率</th><th>测试通过</th><th>测试执行率</th><th>回归率</th><th>秒</th><th>Token</th><th>工具</th><th>迭代</th><th>环境重试</th></tr></thead><tbody>{report.rows.map(r=><tr key={r.strategy}><td>{r.strategy}</td><td>{rate(r.verification_rate)}</td><td>{rate(r.success_rate)}</td><td>{rate(r.test_pass_rate)}</td><td>{rate(r.test_execution_rate)}</td><td>{rate(r.regression_rate)}</td><td>{r.mean_seconds}</td><td>{r.reported_tokens||"N/A"}</td><td>{r.mean_tool_calls||"N/A"}</td><td>{r.mean_iterations}</td></tr>)}</tbody></table></div>
  </div>
 }
 export function RepairWorkbench(){

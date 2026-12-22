@@ -15,7 +15,8 @@ test("repair workbench displays actual execution results and exports",async({pag
  await expect(page.getByText("apply_patch_in_sandbox",{exact:false})).toBeVisible();
  if(process.env.REPAIR_EXPECT_VERIFIED){
   await expect(page.locator(".repair-home .badge").first()).toHaveText("verified",{timeout:180000});
-  await expect(page.getByText("All 25 unit, MongoDB and browser acceptance checks passed")).toBeVisible();
+  await expect(page.locator(".test-detail").last()).toContainText("25 passed / 0 failed · All 25 unit, MongoDB and browser acceptance checks passed");
+  if(await page.getByLabel("实验批次").locator('option[value="repair-evaluation-final"]').count())await page.getByLabel("实验批次").selectOption("repair-evaluation-final");
   for(const name of ["下载补丁","下载修复报告"]){
    const href=await page.getByRole("link",{name}).getAttribute("href");
    expect(href).toBeTruthy();
