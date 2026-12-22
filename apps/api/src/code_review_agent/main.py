@@ -164,6 +164,7 @@ def create_app(repo=None):
     async def delete(pid: str):
         for review in repo.project(pid)["reviews"]:
             await engine.cancel(review["id"])
+        await app.state.repair_engine.delete_project(pid)
         repo.delete(pid)
         return {"deleted": True}
 

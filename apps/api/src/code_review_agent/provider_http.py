@@ -65,6 +65,12 @@ def validate_connection(settings: ModelSettings, *, require_model: bool = True) 
     }
     if reasoning_mode(settings) not in allowed_modes.get(settings.provider, {"unknown"}):
         raise ProviderError("所选推理能力与 API 协议不匹配")
+    if (
+        settings.reasoning_effort != "auto"
+        and reasoning_mode(settings) in {"qwen_budget", "claude_budget", "gemini_budget"}
+        and settings.max_tokens < 2048
+    ):
+        raise ProviderError("预算型推理至少需要 2048 个输出 Token")
     if require_model and not settings.model.strip():
         raise ProviderError("请填写模型 ID")
 

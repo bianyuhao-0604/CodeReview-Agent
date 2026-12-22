@@ -32,7 +32,7 @@ class ModelSettings(BaseModel):
         "gemini_budget",
     ] = "unknown"
     token_limit_field: Literal["auto", "max_tokens", "max_completion_tokens"] = "auto"
-    max_tokens: int = Field(default=8192, ge=2048, le=65536)
+    max_tokens: int = Field(default=8192, ge=256, le=65536)
     api_key: str = Field(default="", max_length=4096)
 
 

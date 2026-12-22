@@ -75,7 +75,14 @@ def index(repo, pid):
         for cid in existing - current.keys():
             repo.db.execute("DELETE FROM chunks WHERE id=?", (cid,))
             repo.db.execute("DELETE FROM chunk_fts WHERE id=?", (cid,))
-        for cid in current.keys() - existing:
+        for cid in sorted(
+            current.keys() - existing,
+            key=lambda cid: (
+                current[cid]["file_path"],
+                current[cid]["start_line"],
+                current[cid]["symbol"],
+            ),
+        ):
             c = current[cid]
             repo.db.execute("INSERT INTO chunks VALUES(?,?,?,?,?,?,?,?,?)", tuple(c.values()))
             repo.db.execute("INSERT INTO chunk_fts VALUES(?,?,?)", (cid, pid, c["content"]))
@@ -100,7 +107,7 @@ def retrieve(repo, pid, query, exclude="", top_k=5):
         lexical = [
             r[0]
             for r in repo.db.execute(
-                "SELECT id FROM chunk_fts WHERE chunk_fts MATCH ? AND project_id=? ORDER BY bm25(chunk_fts) LIMIT 40",
+                "SELECT id FROM chunk_fts WHERE chunk_fts MATCH ? AND project_id=? ORDER BY bm25(chunk_fts), rowid LIMIT 40",
                 (" OR ".join('"' + t + '"' for t in tokens), pid),
             )
             if r[0] in rows
@@ -110,13 +117,18 @@ def retrieve(repo, pid, query, exclude="", top_k=5):
         vector = [
             r[0]
             for r in repo.db.execute(
-                "SELECT id FROM chunks WHERE project_id=? AND id<>? ORDER BY vec_distance_cosine(vector,?) LIMIT 40",
+                "SELECT id FROM chunks WHERE project_id=? AND id<>? ORDER BY vec_distance_cosine(vector,?), file_path, start_line LIMIT 40",
                 (pid, exclude, json.dumps(q)),
             )
         ]
     else:
         vector = sorted(
-            rows, key=lambda cid: -sum(a * b for a, b in zip(q, json.loads(rows[cid]["vector"])))
+            rows,
+            key=lambda cid: (
+                -sum(a * b for a, b in zip(q, json.loads(rows[cid]["vector"]))),
+                rows[cid]["file_path"],
+                rows[cid]["start_line"],
+            ),
         )[:40]
     scores = defaultdict(float)
     methods = defaultdict(list)
@@ -135,5 +147,7 @@ def retrieve(repo, pid, query, exclude="", top_k=5):
             "score": round(scores[cid] * 30.5, 5),
             "retrieval_methods": methods[cid],
         }
-        for cid in sorted(scores, key=scores.get, reverse=True)[:top_k]
+        for cid in sorted(
+            scores, key=lambda cid: (-scores[cid], rows[cid]["file_path"], rows[cid]["start_line"])
+        )[:top_k]
     ]
