@@ -3,12 +3,14 @@ import mongoose from "mongoose";
 import {writeFileSync} from "node:fs";
 import request from "supertest";
 import {createApp} from "../work/server/src/app";
-import {Task} from "../work/server/src/models";
+import {Task,User} from "../work/server/src/models";
 const app=createApp("test-only-secret-not-for-production-123");
 let alice:string,bob:string,first:string,second:string;
 beforeAll(async()=>{
  await mongoose.connect("mongodb://mongo:27017/repair_benchmark_test",{serverSelectionTimeoutMS:30000});
+ await Promise.all([User.init(),Task.init()]);
  await mongoose.connection.dropDatabase();
+ await Promise.all([User.createIndexes(),Task.createIndexes()]);
  async function create(email:string){await request(app).post("/api/register").send({email,password:"password123"}).expect(201);return (await request(app).post("/api/login").send({email,password:"password123"}).expect(200)).body.token as string}
  alice=await create("alice@example.test");bob=await create("bob@example.test");
  first=(await request(app).post("/api/tasks").set("Authorization","Bearer "+alice).send({title:"First",status:"todo"}).expect(201)).body._id;

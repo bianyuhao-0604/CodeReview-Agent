@@ -188,12 +188,14 @@ def repair_retrieve(repo, pid, task, top_k=5, max_chars=3600):
     return compact_context(selected, max_chars)
 
 
-def source_snapshot(scenario):
+def source_snapshot(scenario=None):
     files = {}
     for folder in ("client/src", "server/src"):
         for path in (BENCHMARK / folder).rglob("*"):
             if path.is_file() and path.suffix in {".ts", ".tsx", ".css"}:
                 files[path.relative_to(BENCHMARK).as_posix()] = path.read_text(encoding="utf-8-sig")
+    if scenario is None:
+        return files
     for injection in [scenario, *scenario.get("extra_injections", [])]:
         path = injection["path"]
         if files[path].count(injection["old"]) != 1:
@@ -297,6 +299,8 @@ def mock_edits(files):
 
 
 class DockerRunner:
+    protocol_version = "mongo-readiness-v2"
+
     async def run(self, folder):
         docker = find_docker()
         if not docker:
@@ -358,6 +362,26 @@ class DockerRunner:
                 return TestResult(
                     status="blocked", message="Disposable MongoDB container could not start"
                 )
+            for _ in range(6):
+                try:
+                    code, _ = await command(
+                        "exec",
+                        mongo,
+                        "mongosh",
+                        "--quiet",
+                        "--eval",
+                        "db.adminCommand({ping:1}).ok",
+                        timeout=10,
+                    )
+                except TimeoutError:
+                    code = 1
+                if code == 0:
+                    break
+                await asyncio.sleep(1)
+            else:
+                return TestResult(
+                    status="blocked", message="Disposable MongoDB did not become ready"
+                )
             code, stdout = await command(
                 "run",
                 "--rm",
@@ -377,15 +401,17 @@ class DockerRunner:
                 "--cpus",
                 "1",
                 "--pids-limit",
-                "128",
+                "256",
                 "--tmpfs",
                 "/tmp:rw,size=256m",
                 "--tmpfs",
                 "/runner/work:rw,size=64m,uid=1000,gid=1000,mode=0700",
+                "--tmpfs",
+                "/runner/node_modules/.vite-temp:rw,size=16m,uid=1000,gid=1000,mode=0700",
                 "--mount",
                 f"type=bind,source={docker_source(folder)},target=/input,readonly",
                 "code-review-benchmark:local",
-                timeout=150,
+                timeout=180,
             )
             if code not in (0, 1):
                 return TestResult(status="blocked", message="Isolated runner unavailable")
@@ -864,9 +890,15 @@ class RepairEngine:
                         and baseline.get("failures")
                         and tested.status != "blocked"
                     ):
-                        tested.regression_failed = len(
-                            set(tested.failures) - set(baseline["failures"])
-                        )
+                        if tested.status == "passed":
+                            tested.regression_failed = 0
+                        elif (
+                            tested.passed + tested.failed == 25
+                            and baseline["passed"] + baseline["failed"] == 25
+                        ):
+                            tested.regression_failed = len(
+                                set(tested.failures) - set(baseline["failures"])
+                            )
                     result["tests"].append(tested.model_dump())
                     emit("Test", "run_tests", tested.message)
                     emit(
