@@ -1,0 +1,19 @@
+# Benchmark build context contains only trusted dependency manifests and tests.
+**
+!examples/
+!examples/node-mongodb-app/
+!examples/node-mongodb-app/package.json
+!examples/node-mongodb-app/pnpm-lock.yaml
+!examples/node-mongodb-app/pnpm-workspace.yaml
+!examples/node-mongodb-app/index.html
+!evaluation/
+!evaluation/Dockerfile
+!evaluation/Dockerfile.dockerignore
+!evaluation/runner.mjs
+!evaluation/playwright.config.ts
+!evaluation/vitest.config.ts
+!evaluation/vite.config.ts
+!evaluation/acceptance/
+!evaluation/acceptance/**
+!evaluation/browser/
+!evaluation/browser/**

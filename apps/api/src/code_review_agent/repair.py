@@ -298,7 +298,7 @@ def mock_edits(files):
 
 class DockerRunner:
     async def run(self, folder):
-        docker = shutil.which("docker")
+        docker = find_docker()
         if not docker:
             return TestResult(
                 status="blocked", message="Docker CLI unavailable; no untrusted code executed"
@@ -308,7 +308,7 @@ class DockerRunner:
 
         async def command(*args, timeout=20):
             proc = await asyncio.create_subprocess_exec(
-                docker, *args, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL
+                *docker, *args, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL
             )
             try:
                 stdout, _ = await asyncio.wait_for(proc.communicate(), timeout)
@@ -383,7 +383,7 @@ class DockerRunner:
                 "--tmpfs",
                 "/runner/work:rw,size=64m,uid=1000,gid=1000,mode=0700",
                 "--mount",
-                f"type=bind,source={folder.resolve()},target=/input,readonly",
+                f"type=bind,source={docker_source(folder)},target=/input,readonly",
                 "code-review-benchmark:local",
                 timeout=150,
             )
@@ -402,6 +402,36 @@ class DockerRunner:
                     await command(*args, timeout=15)
                 except (TimeoutError, OSError):
                     pass
+
+
+def find_docker():
+    """Locate Docker even when a running Windows session has an old PATH."""
+    distro = os.environ.get("REVIEW_DOCKER_WSL_DISTRO")
+    if distro and os.name == "nt":
+        wsl = shutil.which("wsl.exe")
+        return (
+            [wsl, "--distribution", distro, "--user", "root", "--exec", "docker"] if wsl else None
+        )
+    executable = shutil.which("docker")
+    if executable or os.name != "nt":
+        return [executable] if executable else None
+    for location in (
+        Path(os.environ.get("LOCALAPPDATA", ""))
+        / "Programs/DockerDesktop/resources/bin/docker.exe",
+        Path(os.environ.get("ProgramFiles", "")) / "Docker/Docker/resources/bin/docker.exe",
+    ):
+        if location.is_absolute() and location.is_file():
+            return [str(location)]
+    return None
+
+
+def docker_source(folder):
+    path = folder.resolve()
+    if os.name == "nt" and os.environ.get("REVIEW_DOCKER_WSL_DISTRO"):
+        if len(path.drive) != 2 or not path.drive.endswith(":"):
+            raise ValueError("WSL Docker requires a local Windows drive")
+        return f"/mnt/{path.drive[0].lower()}/" + "/".join(path.parts[1:])
+    return str(path)
 
 
 async def generate(settings, prompt):

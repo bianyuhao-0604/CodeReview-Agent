@@ -13,6 +13,10 @@ it.skipIf(!uri)("Mongo user isolation and pagination",async()=>{
  await request(app).patch("/api/tasks/"+post.body._id).set("Authorization","Bearer "+b).send({title:"wrong"}).expect(404);
  await request(app).get("/api/tasks").set("Authorization","Bearer "+b).expect(200).expect(r=>{expect(r.body.total).toBe(0)});
  await request(app).get("/api/tasks?page=1&size=1").set("Authorization","Bearer "+a).expect(200).expect(r=>{expect(r.body.items).toHaveLength(1);expect(r.body.total).toBe(1)});
+ await request(app).patch("/api/tasks/"+post.body._id).set("Authorization","Bearer "+a).send({title:"updated",status:"doing"}).expect(200).expect(r=>{expect(r.body.title).toBe("updated");expect(r.body.status).toBe("doing")});
+ await request(app).get("/api/tasks").set("Authorization","Bearer "+a).expect(200).expect(r=>{expect(r.body.stats.doing).toBe(1);expect(r.body.total).toBe(1)});
+ await request(app).get("/api/tasks").expect(401);
  await request(app).delete("/api/tasks/"+post.body._id).set("Authorization","Bearer "+a).expect(204);
+ await request(app).get("/api/tasks").set("Authorization","Bearer "+a).expect(200).expect(r=>{expect(r.body.total).toBe(0)});
 });
 

@@ -3,7 +3,6 @@
 import asyncio
 import json
 import re
-import shutil
 import uuid
 from pathlib import PurePosixPath
 
@@ -64,7 +63,7 @@ os._exit(0 if result.wasSuccessful() and count>len(result.skipped) else 1)
 
 
 async def run_uploaded(folder, files, protected):
-    from .repair import TestResult
+    from .repair import TestResult, docker_source, find_docker
 
     if not all(path.endswith(".py") for path in files) or not any(
         PurePosixPath(p).name.startswith("test_") and p.endswith(".py") for p in protected
@@ -73,14 +72,14 @@ async def run_uploaded(folder, files, protected):
             status="blocked",
             message="Supported uploaded test profile: pure Python standard-library unittest, with test_*.py files",
         )
-    docker = shutil.which("docker")
+    docker = find_docker()
     if not docker:
         return TestResult(
             status="blocked", message="Docker CLI unavailable; uploaded source was not executed"
         )
     name = "review-upload-" + uuid.uuid4().hex
     args = [
-        docker,
+        *docker,
         "run",
         "--rm",
         "--pull",
@@ -105,7 +104,7 @@ async def run_uploaded(folder, files, protected):
         "--tmpfs",
         "/tmp:rw,size=64m",
         "--mount",
-        f"type=bind,source={folder.resolve()},target=/input,readonly",
+        f"type=bind,source={docker_source(folder)},target=/input,readonly",
         "python:3.12-slim",
         "python",
         "-B",
@@ -130,7 +129,7 @@ async def run_uploaded(folder, files, protected):
         stdout = await asyncio.wait_for(read_report(), 90)
     except (TimeoutError, asyncio.CancelledError, ValueError) as exc:
         cleanup = await asyncio.create_subprocess_exec(
-            docker,
+            *docker,
             "rm",
             "-f",
             name,

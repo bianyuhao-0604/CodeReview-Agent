@@ -39,7 +39,7 @@ Benchmark runner creates a unique internal network and disposable MongoDB contai
 
 Uploaded projects with only Python source and unittest test files use python:3.12-slim, no network, a non-root user, read-only source and fixed discovery. Other projects produce candidate diffs when possible and report blocked for unsupported testing. User-supplied tests may pass without independently proving the natural-language task; uploaded state completed explicitly differs from benchmark verified. Original source and recognized tests remain protected.
 
-Docker is unavailable on the local validation machine. The above runner paths are implemented and included in GitHub CI; local real container execution has not been verified.
+On Windows, Docker Desktop or a WSL 2 Docker Engine can execute this profile. Set `REVIEW_DOCKER_WSL_DISTRO=Ubuntu` explicitly when using the latter; the runner invokes Docker via WSL and translates local Windows drive paths to `/mnt/<drive>/...`. See [Windows isolation setup](windows-isolation.md) for measured local results. The isolated acceptance outcomes are recorded separately from database connectivity checks.
 
 ## Reproduction
 

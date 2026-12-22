@@ -73,7 +73,7 @@ Node.js + MongoDB 任务管理基准应用位于 [examples/node-mongodb-app](exa
 
 ## 复现实验
 
-安装并启动 Docker Desktop（Linux container 模式），确保 Docker daemon 可访问；然后：
+安装并启动 Docker Desktop（Linux container 模式），确保 Docker daemon 可访问；Windows 也支持通过现有 WSL 2 Ubuntu 内的 Docker Engine 执行隔离测试，详情见 [Windows 隔离环境](docs/windows-isolation.md)。然后：
 
 ```sh
 docker pull mongo:7
@@ -119,6 +119,6 @@ pnpm e2e
 
 ## 已知限制
 
-当前为本地单用户工作台。Docker Desktop 与 MongoDB 在当前机器未安装或未可用，因此无法声称隔离验收通过。真实 Qwen 模型实验使用已有 1.5B 权重与 CPU，完整真实模型矩阵待更合适的模型及隔离环境。上传项目依赖第三方包、指定构建系统、复杂测试配置时，测试明确标记 blocked。Docker 隔离需要实际环境安全配置；公网运行还需要认证、授权、限流及独立执行基础设施。
+当前为本地单用户工作台。本机已安装 Docker Desktop，后端启动遇到文件跨盘重命名错误；已验证 WSL 2 Docker Engine、官方 hello-world 和 MongoDB 7.0.50，并通过示例应用的 6 项 Vitest（含真实数据库/API 集成测试）。历史 Mock 批次仍为 blocked，新的容器验收结果以实验报告为准。真实 Qwen 模型实验使用已有 1.5B 权重与 CPU，完整真实模型矩阵待更合适的模型及隔离环境。上传项目依赖第三方包、指定构建系统、复杂测试配置时，测试明确标记 blocked。Docker 隔离需要实际环境安全配置；公网运行还需要认证、授权、限流及独立执行基础设施。
 
 MIT License.
