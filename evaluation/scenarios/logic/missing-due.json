@@ -1,0 +1,15 @@
+{
+  "id": "logic-missing-due",
+  "category": "logic",
+  "task": "Tasks without a due date must not be overdue.",
+  "path": "server/src/domain.ts",
+  "old": "due !== null && status",
+  "defect": "status",
+  "expected": "Tasks without a due date must not be overdue.",
+  "acceptance": "null deadline",
+  "regression": "All other acceptance checks",
+  "reset": "scripts/reset-benchmark.ps1",
+  "acceptance_tests": [
+    "missing deadline"
+  ]
+}

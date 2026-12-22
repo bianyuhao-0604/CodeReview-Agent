@@ -1,1 +1,16 @@
-{"id":"db-pagination","category":"database","task":"Fix MongoDB pagination offset so page 1 starts at zero and page 2 starts after one page.","path":"server/src/domain.ts","old":"skip:(p-1)*s","defect":"skip:p*s"}
+{
+  "id": "db-pagination",
+  "category": "database",
+  "expected": "Zero-based page offset",
+  "acceptance": "pagination offset",
+  "regression": "All remaining acceptance checks",
+  "reset": "scripts/reset-benchmark.ps1",
+  "task": "Fix MongoDB pagination offset so page 1 starts at zero and page 2 starts after one page.",
+  "path": "server/src/domain.ts",
+  "old": "skip:(p-1)*s",
+  "defect": "skip:p*s",
+  "acceptance_tests": [
+    "pagination offset",
+    "Mongo pagination and sort"
+  ]
+}

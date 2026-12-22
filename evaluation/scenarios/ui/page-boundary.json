@@ -1,0 +1,15 @@
+{
+  "id": "ui-page-boundary",
+  "category": "ui",
+  "task": "Disable next page when all tasks fit on the current page.",
+  "path": "client/src/main.tsx",
+  "old": "disabled={page*10>=total}",
+  "defect": "disabled={page*10>total}",
+  "expected": "Disable next page when all tasks fit on the current page.",
+  "acceptance": "pagination controls",
+  "regression": "All other acceptance checks",
+  "reset": "scripts/reset-benchmark.ps1",
+  "acceptance_tests": [
+    "pagination controls"
+  ]
+}

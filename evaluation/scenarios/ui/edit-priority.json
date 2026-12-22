@@ -1,0 +1,15 @@
+{
+  "id": "ui-edit-priority",
+  "category": "ui",
+  "task": "Populate edit form priority from the selected task.",
+  "path": "client/src/main.tsx",
+  "old": "priority:t.priority,dueDate:",
+  "defect": "priority:\"medium\",dueDate:",
+  "expected": "Populate edit form priority from the selected task.",
+  "acceptance": "edit priority",
+  "regression": "All other acceptance checks",
+  "reset": "scripts/reset-benchmark.ps1",
+  "acceptance_tests": [
+    "edit priority"
+  ]
+}

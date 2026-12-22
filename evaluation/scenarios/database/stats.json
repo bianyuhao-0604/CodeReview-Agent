@@ -1,0 +1,15 @@
+{
+  "id": "database-stats",
+  "category": "database",
+  "task": "Count each task exactly once by status.",
+  "path": "server/src/app.ts",
+  "old": "count:{$sum:1}",
+  "defect": "count:{$sum:2}",
+  "expected": "Count each task exactly once by status.",
+  "acceptance": "Mongo stats",
+  "regression": "All other acceptance checks",
+  "reset": "scripts/reset-benchmark.ps1",
+  "acceptance_tests": [
+    "Mongo resource statistics"
+  ]
+}

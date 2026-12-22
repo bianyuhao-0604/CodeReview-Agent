@@ -1,9 +1,20 @@
 import {test,expect} from "vitest";
 import {pagination,ownerFilter,isOverdue,taskInput} from "../work/server/src/domain";
 import {columns} from "../work/client/src/layout";
-test("mobile layout",()=>{expect(columns(375)).toBe(1);expect(columns(1200)).toBe(2)});
-test("pagination",()=>{expect(pagination(1,10)).toEqual({skip:0,limit:10});expect(pagination(3,5)).toEqual({skip:10,limit:5})});
+import {createApp} from "../work/server/src/app";
+import request from "supertest";
+test("mobile layout",()=>expect(columns(375)).toBe(1));
+test("desktop layout",()=>expect(columns(1200)).toBe(2));
+test("pagination offset",()=>expect(pagination(3,5).skip).toBe(10));
+test("pagination limit",()=>expect(pagination(1,3).limit).toBe(3));
 test("ownership",()=>{expect(ownerFilter("alice","task")).toEqual({owner:"alice",_id:"task"});expect(ownerFilter("bob")).toEqual({owner:"bob"})});
-test("overdue",()=>{const now=new Date("2026-01-01");expect(isOverdue("2025-01-01","done",now)).toBe(false);expect(isOverdue("2025-01-01","todo",now)).toBe(true);expect(isOverdue("2027-01-01","todo",now)).toBe(false)});
-test("validation regression",()=>{expect(()=>taskInput({title:""})).toThrow();expect(taskInput({title:" valid ",owner:"attacker"})).toEqual({title:"valid"})});
+test("completed tasks",()=>expect(isOverdue("2025-01-01","done",new Date("2026-01-01"))).toBe(false));
+test("due boundary",()=>expect(isOverdue("2026-01-01","todo",new Date("2026-01-01"))).toBe(false));
+test("missing deadline",()=>expect(isOverdue(null,"todo",new Date("2026-01-01"))).toBe(false));
+test("overdue task",()=>expect(isOverdue("2025-01-01","todo",new Date("2026-01-01"))).toBe(true));
+test("title normalization",()=>expect(taskInput({title:" valid ",owner:"attacker"})).toEqual({title:"valid"}));
+test("priority validation",()=>expect(()=>taskInput({title:"test",priority:"urgent"})).toThrow());
+test("partial update",()=>expect(taskInput({status:"doing"},true)).toEqual({status:"doing"}));
+test("validation regression",()=>expect(()=>taskInput({title:""})).toThrow());
+test("unauthenticated access",async()=>{await request(createApp("test-only-secret-not-for-production-123")).get("/api/tasks").expect(401)});
 

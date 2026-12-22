@@ -1,0 +1,15 @@
+{
+  "id": "database-count",
+  "category": "database",
+  "task": "Count only tasks belonging to the authenticated owner.",
+  "path": "server/src/app.ts",
+  "old": "Task.countDocuments(filter)",
+  "defect": "Task.countDocuments({})",
+  "expected": "Count only tasks belonging to the authenticated owner.",
+  "acceptance": "Mongo count",
+  "regression": "All other acceptance checks",
+  "reset": "scripts/reset-benchmark.ps1",
+  "acceptance_tests": [
+    "Mongo count scopes owner"
+  ]
+}

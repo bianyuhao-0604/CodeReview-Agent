@@ -1,0 +1,15 @@
+{
+  "id": "security-invalid-priority",
+  "category": "security",
+  "task": "Reject priorities outside of the supported enumeration.",
+  "path": "server/src/domain.ts",
+  "old": "if(!priorities.includes(body.priority as typeof priorities[number]))throw Error(\"Invalid priority\");",
+  "defect": "if(false)throw Error(\"Invalid priority\");",
+  "expected": "Reject priorities outside of the supported enumeration.",
+  "acceptance": "priority validation",
+  "regression": "All other acceptance checks",
+  "reset": "scripts/reset-benchmark.ps1",
+  "acceptance_tests": [
+    "priority validation"
+  ]
+}

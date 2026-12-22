@@ -1,0 +1,15 @@
+{
+  "id": "security-patch-owner",
+  "category": "security",
+  "task": "Reject attempts to update another user's task.",
+  "path": "server/src/app.ts",
+  "old": "Task.findOneAndUpdate(ownerFilter(res.locals.owner,req.params.id)",
+  "defect": "Task.findOneAndUpdate({_id:req.params.id}",
+  "expected": "Reject attempts to update another user's task.",
+  "acceptance": "cross-user update",
+  "regression": "All other acceptance checks",
+  "reset": "scripts/reset-benchmark.ps1",
+  "acceptance_tests": [
+    "cross-user update denied"
+  ]
+}

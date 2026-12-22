@@ -1,1 +1,16 @@
-{"id":"logic-due","category":"logic","task":"Fix deadline logic so completed tasks are never overdue.","path":"server/src/domain.ts","old":"status !== \"done\"","defect":"status === \"done\""}
+{
+  "id": "logic-due",
+  "category": "logic",
+  "expected": "Completed tasks never overdue",
+  "acceptance": "completed tasks",
+  "regression": "All remaining acceptance checks",
+  "reset": "scripts/reset-benchmark.ps1",
+  "task": "Fix deadline logic so completed tasks are never overdue.",
+  "path": "server/src/domain.ts",
+  "old": "status !== \"done\"",
+  "defect": "status === \"done\"",
+  "acceptance_tests": [
+    "completed tasks",
+    "overdue task"
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "id": "ui-edit-status",
+  "category": "ui",
+  "task": "Restore selected status in the edit form and preserve the two-column desktop layout.",
+  "path": "client/src/main.tsx",
+  "old": "status:t.status,priority:",
+  "defect": "status:\"todo\",priority:",
+  "expected": "Restore selected status in the edit form and preserve the two-column desktop layout.",
+  "acceptance": "edit status",
+  "regression": "All other acceptance checks",
+  "reset": "scripts/reset-benchmark.ps1",
+  "extra_injections": [
+    {
+      "path": "client/src/layout.ts",
+      "old": "return width < 700 ? 1 : 2;",
+      "defect": "return width < 700 ? 1 : 1;"
+    }
+  ],
+  "acceptance_tests": [
+    "edit status",
+    "desktop layout",
+    "desktop columns"
+  ]
+}

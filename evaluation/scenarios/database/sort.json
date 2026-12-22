@@ -1,0 +1,15 @@
+{
+  "id": "database-sort",
+  "category": "database",
+  "task": "Return newest tasks first.",
+  "path": "server/src/app.ts",
+  "old": "sort({createdAt:-1,_id:-1})",
+  "defect": "sort({createdAt:1,_id:1})",
+  "expected": "Return newest tasks first.",
+  "acceptance": "Mongo sorting",
+  "regression": "All other acceptance checks",
+  "reset": "scripts/reset-benchmark.ps1",
+  "acceptance_tests": [
+    "Mongo pagination and sort"
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "id": "logic-title-trim",
+  "category": "logic",
+  "task": "Trim whitespace in task titles before storing.",
+  "path": "server/src/domain.ts",
+  "old": "output.title=body.title.trim();",
+  "defect": "output.title=body.title;",
+  "expected": "Trim whitespace in task titles before storing.",
+  "acceptance": "title normalization",
+  "regression": "All other acceptance checks",
+  "reset": "scripts/reset-benchmark.ps1",
+  "acceptance_tests": [
+    "title normalization"
+  ]
+}

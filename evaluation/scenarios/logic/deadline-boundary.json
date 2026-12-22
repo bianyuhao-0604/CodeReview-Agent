@@ -1,0 +1,15 @@
+{
+  "id": "logic-deadline-boundary",
+  "category": "logic",
+  "task": "A task due exactly now is not yet overdue.",
+  "path": "server/src/domain.ts",
+  "old": "new Date(due).getTime() < now.getTime()",
+  "defect": "new Date(due).getTime() <= now.getTime()",
+  "expected": "A task due exactly now is not yet overdue.",
+  "acceptance": "deadline boundary",
+  "regression": "All other acceptance checks",
+  "reset": "scripts/reset-benchmark.ps1",
+  "acceptance_tests": [
+    "due boundary"
+  ]
+}

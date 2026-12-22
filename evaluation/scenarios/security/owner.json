@@ -1,1 +1,17 @@
-{"id":"security-owner","category":"security","task":"Fix user resource permissions: querying a task ID must always constrain its owner.","path":"server/src/domain.ts","old":"{owner,_id:id}","defect":"{_id:id}"}
+{
+  "id": "security-owner",
+  "category": "security",
+  "expected": "Task query retains owner",
+  "acceptance": "ownership",
+  "regression": "All remaining acceptance checks",
+  "reset": "scripts/reset-benchmark.ps1",
+  "task": "Fix user resource permissions: querying a task ID must always constrain its owner.",
+  "path": "server/src/domain.ts",
+  "old": "{owner,_id:id}",
+  "defect": "{_id:id}",
+  "acceptance_tests": [
+    "ownership",
+    "cross-user update denied",
+    "cross-user deletion denied"
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "id": "database-page-limit",
+  "category": "database",
+  "task": "Respect the requested page size in task queries.",
+  "path": "server/src/domain.ts",
+  "old": "limit:s};",
+  "defect": "limit:100};",
+  "expected": "Respect the requested page size in task queries.",
+  "acceptance": "pagination bounds",
+  "regression": "All other acceptance checks",
+  "reset": "scripts/reset-benchmark.ps1",
+  "acceptance_tests": [
+    "pagination limit",
+    "Mongo pagination and sort"
+  ]
+}

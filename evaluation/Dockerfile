@@ -8,11 +8,12 @@ RUN pnpm exec playwright install --with-deps chromium
 COPY evaluation/acceptance ./acceptance
 COPY evaluation/runner.mjs ./runner.mjs
 COPY examples/node-mongodb-app/index.html ./index.html
-COPY examples/node-mongodb-app/e2e/ui.spec.ts ./browser/ui.spec.ts
+COPY evaluation/browser ./browser
 COPY evaluation/playwright.config.ts evaluation/vitest.config.ts evaluation/vite.config.ts ./
 RUN mkdir -p /runner/work && chmod 755 /runner/work
 USER node
 ENTRYPOINT ["node","/runner/runner.mjs"]
+
 
 
 
