@@ -341,3 +341,55 @@ def test_eval_summary_excludes_credentials(monkeypatch, tmp_path):
         assert response.status_code == 200
         assert "secret-value" not in response.text
         assert response.json()[0]["rows"][0]["runs"] == "1"
+
+
+def test_real_batch_stops_after_unverified_pilot(monkeypatch, tmp_path):
+    import time
+    from types import SimpleNamespace
+
+    from fastapi.testclient import TestClient
+
+    from code_review_agent import repair_routes
+    from code_review_agent.main import create_app
+
+    folder = tmp_path / "data"
+    folder.mkdir()
+    (folder / "repair-baseline.json").write_text('{"status":"passed"}', encoding="utf-8")
+    monkeypatch.setattr(repair_routes, "ROOT", tmp_path)
+    calls = []
+
+    async def evaluate(argv, settings, progress):
+        calls.append(argv)
+        assert settings.api_key == "test-only-key"
+        progress(4, 4, "failed")
+        return [{"state": "failed"}] * 4
+
+    original_import = repair_routes.importlib.import_module
+
+    def import_evaluator(name):
+        if name == "evaluation.run_repair_eval":
+            return SimpleNamespace(main=evaluate)
+        return original_import(name)
+
+    monkeypatch.setattr(repair_routes.importlib, "import_module", import_evaluator)
+    with TestClient(create_app(Repository(":memory:"))) as client:
+        route = "/api/v1/repair-evaluation-batch"
+        assert client.post(route).status_code == 400
+        client.put(
+            "/api/v1/session/model-settings",
+            json={
+                "provider": "openai_compatible",
+                "model": "test-model",
+                "api_key": "test-only-key",
+            },
+        ).raise_for_status()
+        assert client.post(route).is_success
+        for _ in range(50):
+            response = client.get(route)
+            if response.json()["state"] == "failed":
+                break
+            time.sleep(0.01)
+        assert response.json()["state"] == "failed"
+        assert response.json()["phase"] == "small"
+        assert "test-only-key" not in response.text
+        assert calls == [["--scenario", "ui-mobile", "--run-name", "representative"]]

@@ -1,5 +1,6 @@
-param([int]$Port = 8765, [switch]$NoBrowser)
+param([int]$Port = 8765, [switch]$NoBrowser, [string]$DockerWslDistro = '')
 $ErrorActionPreference = 'Stop'
+if ($DockerWslDistro) { $env:REVIEW_DOCKER_WSL_DISTRO = $DockerWslDistro }
 $root = Split-Path -Parent $PSScriptRoot
 $web = Join-Path $root 'apps/web'
 $runtime = Join-Path $env:USERPROFILE '.cache/codex-runtimes/codex-primary-runtime/dependencies'
@@ -14,7 +15,7 @@ if (-not (Test-Path -LiteralPath $python)) {
     $env:PYTHONPATH = "$root/.deps;$root/apps/api/src"
 }
 $listener = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, $Port)
-try { $listener.Start() } catch { throw "Port $Port is already in use. Close the other service or run with -Port 8766." } finally { $listener.Stop() }
+try { $listener.Start() } catch { throw "Port $Port is already in use. Choose another free port with -Port." } finally { $listener.Stop() }
 $api = $null
 Push-Location $web
 try {
@@ -23,7 +24,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'TypeScript validation failed.' }
     & $nodePath node_modules/vite/bin/vite.js build
     if ($LASTEXITCODE -ne 0) { throw 'Frontend build failed.' }
-    $logs = Join-Path $root 'data/local-launch'
+    $logs = Join-Path $root "data/local-launch/$Port"
     New-Item -ItemType Directory -Force -Path $logs | Out-Null
     $api = Start-Process -FilePath $python -ArgumentList '-m','uvicorn','code_review_agent.local_app:app','--host','127.0.0.1','--port',"$Port" -WorkingDirectory $root -WindowStyle Hidden -PassThru -RedirectStandardOutput "$logs/server.out.log" -RedirectStandardError "$logs/server.err.log"
     $url = "http://127.0.0.1:$Port"

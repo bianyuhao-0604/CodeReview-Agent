@@ -6,6 +6,7 @@ type TestResult={status:string;passed:number;failed:number;message:string;failur
 type Evidence={file_path:string;symbol:string;start_line:number;end_line:number;snippet:string;retrieval_methods:string[]};
 type Repair={id:string;scenario:string;project_id?:string;strategy:string;provider:string;model:string;state:string;task:string;events:{event_id:number;agent:string;tool:string;summary:string;timestamp:number}[];patch:string;tests:TestResult[];baseline_test?:TestResult;baseline_expected_failure?:boolean;retrieval_evidence?:Evidence[];metrics:Record<string,number>;error?:string};
 type Evaluation={id:string;conditions:Record<string,string|number|null>;rows:Record<string,string>[]};
+type Batch={state:string;phase:string;completed:number;total:number;message?:string;model?:string;last_state?:string};
 const base="/api/v1";
 const terminal=["completed","verified","blocked","failed","cancelled"];
 const strategies=[["direct","Baseline 1 · Direct"],["rag","Baseline 2 · RAG"],["react","Baseline 3 · ReAct"],["multi","Proposed · Multi-Agent RAG ReAct"]];
@@ -27,7 +28,7 @@ function EvaluationChart({reports}:{reports:Evaluation[]}){
  return <div className="eval-chart"><label>实验批次<select value={report.id} onChange={e=>setSelected(e.target.value)}>{reports.map(r=><option key={r.id} value={r.id}>{r.id}</option>)}</select></label><p className="subtitle">{String(report.conditions.model)} · Token {String(report.conditions.token_budget??"N/A")} · 时间 {String(report.conditions.time_budget??"N/A")}s · 输出上限 {String(report.conditions.max_output_tokens??"N/A")}</p>
  <div className="chart-legend"><span className="verified">Verified</span><span className="failed">Failed</span><span className="blocked">Blocked</span><span className="cancelled">Cancelled</span></div>
  {report.rows.map(row=><div key={row.strategy} className="chart-row"><strong>{row.strategy}</strong><div className="chart-bar">{["verified","failed","blocked","cancelled"].map(k=><span key={k} className={k} style={{width:(Number(row[k]||0)/Math.max(1,Number(row.runs))*100)+"%"}} title={k+" "+(row[k]||0)}>{Number(row[k])||""}</span>)}</div><small>{row.runs} 次</small></div>)}
- <div className="eval-scroll"><table className="experiment-table"><thead><tr><th>策略</th><th>成功率</th><th>测试通过</th><th>回归率</th><th>秒</th><th>Token</th><th>工具</th><th>迭代</th></tr></thead><tbody>{report.rows.map(r=><tr key={r.strategy}><td>{r.strategy}</td><td>{rate(r.success_rate)}</td><td>{rate(r.test_pass_rate)}</td><td>{rate(r.regression_rate)}</td><td>{r.mean_seconds}</td><td>{r.reported_tokens||"N/A"}</td><td>{r.mean_tool_calls||"N/A"}</td><td>{r.mean_iterations}</td></tr>)}</tbody></table></div>
+ <div className="eval-scroll"><table className="experiment-table"><thead><tr><th>策略</th><th>全量验证率</th><th>已执行成功率</th><th>测试通过</th><th>测试执行率</th><th>回归率</th><th>秒</th><th>Token</th><th>工具</th><th>迭代</th></tr></thead><tbody>{report.rows.map(r=><tr key={r.strategy}><td>{r.strategy}</td><td>{rate(r.verification_rate)}</td><td>{rate(r.success_rate)}</td><td>{rate(r.test_pass_rate)}</td><td>{rate(r.test_execution_rate)}</td><td>{rate(r.regression_rate)}</td><td>{r.mean_seconds}</td><td>{r.reported_tokens||"N/A"}</td><td>{r.mean_tool_calls||"N/A"}</td><td>{r.mean_iterations}</td></tr>)}</tbody></table></div>
  </div>
 }
 export function RepairWorkbench(){
@@ -36,6 +37,7 @@ export function RepairWorkbench(){
  const [chosen,setChosen]=useState(""),[task,setTask]=useState(""),[strategy,setStrategy]=useState("multi");
  const [source,setSource]=useState("benchmark"),[projectId,setProjectId]=useState("");
  const [run,setRun]=useState<Repair|null>(null),[history,setHistory]=useState<Repair[]>([]),[reports,setReports]=useState<Evaluation[]>([]);
+ const [batch,setBatch]=useState<Batch|null>(null);
  const [error,setError]=useState(""),[busy,setBusy]=useState(false);
  const [iterations,setIterations]=useState(3),[budget,setBudget]=useState(60000),[timeBudget,setTimeBudget]=useState(900);
  const active=!!run&&!terminal.includes(run.state);
@@ -50,7 +52,13 @@ export function RepairWorkbench(){
   setScenarios(catalog);setProjects(uploaded);setHistory(records);
   if(catalog[0]){setChosen(catalog[0].id);setTask(catalog[0].task)}
   setReports(await request<Evaluation[]>("/repair-evaluations"));
+  setBatch(await request<Batch>("/repair-evaluation-batch"));
  })},[]);
+ useEffect(()=>{
+  if(batch?.state!=="running")return;
+  const timer=setInterval(()=>void request<Batch>("/repair-evaluation-batch").then(async value=>{setBatch(value);if(value.state!=="running"||value.phase!==batch.phase)setReports(await request<Evaluation[]>("/repair-evaluations"))}).catch(e=>setError(String(e))),2000);
+  return()=>clearInterval(timer);
+ },[batch?.state,batch?.phase]);
  useEffect(()=>{
   if(!run||!active)return;
   const id=run.id;let disposed=false;
@@ -73,7 +81,10 @@ export function RepairWorkbench(){
  <label>修复需求<textarea rows={4} value={task} onChange={e=>setTask(e.target.value)}/></label>
  <label>实验策略<select value={strategy} onChange={e=>setStrategy(e.target.value)}>{strategies.map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>
  <div className="repair-limits"><label>最大迭代次数<input type="number" min={1} max={5} value={iterations} onChange={e=>setIterations(+e.target.value)}/></label><label>Token 预算<input type="number" min={2048} max={100000} value={budget} onChange={e=>setBudget(+e.target.value)}/></label><label>时间预算（秒）<input type="number" min={30} max={900} value={timeBudget} onChange={e=>setTimeBudget(+e.target.value)}/></label></div>
- {active?<button onClick={()=>void action(async()=>{setRun(await request<Repair>("/repairs/"+run!.id+"/cancel","POST"));await load()})}>取消任务</button>:<button className="primary" disabled={busy||!(source==="benchmark"?chosen:projectId&&task.trim())} onClick={()=>void action(start)}>开始修复</button>}
+ {active?<button onClick={()=>void action(async()=>{setRun(await request<Repair>("/repairs/"+run!.id+"/cancel","POST"));await load()})}>取消任务</button>:<button className="primary" disabled={busy||batch?.state==="running"||!(source==="benchmark"?chosen:projectId&&task.trim())} onClick={()=>void action(start)}>开始修复</button>}
+ <h3>真实模型对比实验</h3><p className="subtitle">使用当前模型设置。先执行所选场景的四种策略，全部验证通过后继续 80 次完整实验。</p>
+ {batch?.state==="running"?<button onClick={()=>void action(async()=>setBatch(await request<Batch>("/repair-evaluation-batch/cancel","POST")))}>取消对比实验</button>:<button disabled={busy||active||!chosen} onClick={()=>void action(async()=>setBatch(await request<Batch>("/repair-evaluation-batch?scenario="+encodeURIComponent(chosen),"POST")))}>开始真实模型对比实验</button>}
+ {batch&&batch.state!=="idle"&&<p role="status">{batch.model} · {batch.phase} · {batch.completed}/{batch.total} · {batch.state} {batch.last_state} {batch.message}</p>}
  <h3>工作台场景汇总</h3><table className="experiment-table"><thead><tr><th>类别</th><th>运行</th><th>验证</th><th>失败</th><th>阻塞</th></tr></thead><tbody>{grouped.map(s=><tr key={s.category}><td>{s.category}</td><td>{s.total}</td><td>{s.verified}</td><td>{s.failed}</td><td>{s.blocked}</td></tr>)}</tbody></table>
  <h3>已保存的实验对比</h3><EvaluationChart reports={reports}/>
  <h3>历史实验</h3>{history.map(r=><button key={r.id} className="file" onClick={()=>void action(async()=>setRun(await request<Repair>("/repairs/"+r.id)))}>{r.scenario} · {r.strategy} · {r.state}</button>)}

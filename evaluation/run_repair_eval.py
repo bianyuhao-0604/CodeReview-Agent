@@ -6,16 +6,21 @@ import csv
 import hashlib
 import json
 import os
+import subprocess
+import tempfile
 from pathlib import Path
 from statistics import mean
 
 from code_review_agent.contracts import ModelSettings
 from code_review_agent.repair import (
+    STRATEGIES,
+    DockerRunner,
     RepairEngine,
     RepairRequest,
-    STRATEGIES,
+    find_docker,
     scenarios,
     source_snapshot,
+    write_snapshot,
 )
 from code_review_agent.storage import Repository
 
@@ -39,6 +44,7 @@ def summarize(results):
             t["regression_failed"]
             for t in tested
             if t.get("regression_failed") is not None
+            and t["passed"] + t["failed"] == 25
         ]
         usage = [
             r["metrics"]["tokens"]
@@ -53,9 +59,11 @@ def summarize(results):
                 "failed": sum(r["state"] == "failed" for r in runs),
                 "blocked": sum(r["state"] == "blocked" for r in runs),
                 "cancelled": sum(r["state"] == "cancelled" for r in runs),
+                "verification_rate": verified / len(runs),
                 "success_rate": verified / len(attempted) if attempted else None,
-                "test_pass_rate": passed / (passed + failed)
-                if passed + failed
+                "test_pass_rate": passed / (25 * len(tested)) if tested else None,
+                "test_execution_rate": (passed + failed) / (25 * len(tested))
+                if tested
                 else None,
                 "regression_rate": sum(x > 0 for x in regressions) / len(regressions)
                 if regressions
@@ -90,10 +98,10 @@ def report(output, results, settings, conditions):
         writer.writeheader()
         writer.writerows(rows)
     note = f"# Repair benchmark\n\nProvider: {settings.provider} / {settings.model}\n\n"
-    note += "| Strategy | Runs | Verified | Failed | Blocked | Cancelled | Success | Test pass | Regression | Mean seconds | Tokens | Mean tools | Mean iterations |\n|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|\n"
+    note += "| Strategy | Runs | Verified | Failed | Blocked | Cancelled | Verification | Success | Test pass | Test execution | Regression | Mean seconds | Tokens | Mean tools | Mean iterations |\n|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|\n"
     for row in rows:
 
-        def display(key):
+        def display(key, row):
             value = row[key]
             return (
                 "N/A"
@@ -103,7 +111,7 @@ def report(output, results, settings, conditions):
                 else str(value)
             )
 
-        note += "| " + " | ".join(display(k) for k in rows[0]) + " |\n"
+        note += "| " + " | ".join(display(k, row) for k in rows[0]) + " |\n"
     (output / "summary.md").write_text(note, encoding="utf-8")
     svg = [
         '<svg xmlns="http://www.w3.org/2000/svg" width="760" height="270"><rect width="760" height="270" fill="white"/><text x="20" y="28" font-family="Arial" font-size="18">Actual benchmark execution status</text>'
@@ -134,9 +142,12 @@ def report(output, results, settings, conditions):
     print(note)
 
 
-async def main():
+async def main(argv=None, settings_override=None, on_progress=None):
     parser = argparse.ArgumentParser()
     parser.add_argument("--repair", action="store_true")
+    parser.add_argument(
+        "--baseline-only", action="store_true", help="Run the clean benchmark in Docker"
+    )
     parser.add_argument("--scenario", action="append")
     parser.add_argument("--strategy", choices=STRATEGIES, action="append")
     parser.add_argument("--token-budget", type=int, default=100000)
@@ -144,14 +155,36 @@ async def main():
     parser.add_argument("--iterations", type=int, default=3)
     parser.add_argument("--retrieval-top-k", type=int, default=5)
     parser.add_argument("--retrieval-chars", type=int, default=3600)
+    parser.add_argument("--concurrency", type=int, choices=(1, 2), default=1)
+    parser.add_argument(
+        "--resume", action="store_true", help="Resume matching saved conditions"
+    )
     parser.add_argument(
         "--run-name",
-        choices=("small-output", "representative", "comparison", "reranked", "focused", "final"),
+        choices=(
+            "small-output",
+            "representative",
+            "comparison",
+            "reranked",
+            "focused",
+            "final",
+        ),
     )
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     root = Path(__file__).resolve().parents[1]
+    if args.baseline_only:
+        with tempfile.TemporaryDirectory(prefix="review-clean-baseline-") as folder:
+            write_snapshot(Path(folder), source_snapshot())
+            outcome = await DockerRunner().run(Path(folder))
+        result = outcome.model_dump_json(indent=2)
+        (root / "data").mkdir(exist_ok=True)
+        (root / "data/repair-baseline.json").write_text(result, encoding="utf-8")
+        print(result)
+        if outcome.status != "passed":
+            raise SystemExit(1)
+        return
     provider = os.environ.get("REVIEW_PROVIDER", "mock")
-    settings = ModelSettings(
+    settings = settings_override or ModelSettings(
         provider=provider,
         base_url=os.environ.get("REVIEW_BASE_URL", "https://api.openai.com/v1"),
         model=os.environ.get("REVIEW_MODEL", "mock-v1"),
@@ -192,10 +225,59 @@ async def main():
         )
     )
     conditions["max_output_tokens"] = settings.max_tokens
+    conditions["reasoning_mode"] = settings.reasoning_mode
+    conditions["reasoning_effort"] = settings.reasoning_effort
+    conditions["reasoning_supported"] = settings.reasoning_supported
+    conditions["token_limit_field"] = settings.token_limit_field
     conditions["retrieval_top_k"] = args.retrieval_top_k
     conditions["retrieval_chars"] = args.retrieval_chars
-    for scenario in chosen:
-        for strategy in strategies:
+    conditions["concurrency"] = args.concurrency
+    conditions["docker_backend"] = (
+        "wsl" if os.environ.get("REVIEW_DOCKER_WSL_DISTRO") else "native"
+    )
+    conditions["expected_tests_per_run"] = 25
+    conditions["runner_protocol"] = getattr(DockerRunner, "protocol_version", "v1")
+    conditions["provider_endpoint_hash"] = hashlib.sha256(
+        settings.base_url.encode()
+    ).hexdigest()
+    conditions["image_ids"] = {}
+    docker = find_docker()
+    if docker:
+        for image in ("code-review-benchmark:local", "mongo:7"):
+            try:
+                inspect = await asyncio.to_thread(
+                    subprocess.run,
+                    [*docker, "image", "inspect", "--format", "{{.Id}}", image],
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.DEVNULL,
+                    encoding="utf-8",
+                    timeout=20,
+                    check=False,
+                )
+                if inspect.returncode == 0:
+                    conditions["image_ids"][image] = inspect.stdout.strip()
+            except (OSError, subprocess.TimeoutExpired):
+                pass
+    output.mkdir(parents=True, exist_ok=True)
+    checkpoint = output / "results.json"
+    condition_file = output / "conditions.json"
+    if args.resume:
+        if (
+            not condition_file.exists()
+            or json.loads(condition_file.read_text(encoding="utf-8")) != conditions
+        ):
+            raise ValueError("Saved evaluation conditions differ; start a fresh run")
+        if checkpoint.exists():
+            results = json.loads(checkpoint.read_text(encoding="utf-8"))
+    else:
+        checkpoint.write_text("[]", encoding="utf-8")
+    condition_file.write_text(json.dumps(conditions, indent=2), encoding="utf-8")
+    completed = {(r["scenario"], r["strategy"]) for r in results}
+    pairs = [(s, strategy) for s in chosen for strategy in strategies]
+    semaphore = asyncio.Semaphore(args.concurrency)
+
+    async def run(scenario, strategy):
+        async with semaphore:
             rid = engine.start(
                 RepairRequest(
                     scenario=scenario,
@@ -209,15 +291,38 @@ async def main():
                 settings,
             )
             await engine.tasks[rid]
-            results.append(engine.get(rid))
-            # Checkpoint after every run for resumable analysis, including failures.
-            output.mkdir(parents=True, exist_ok=True)
-            (output / "results.json").write_text(
+            return engine.get(rid)
+
+    pending = [
+        asyncio.create_task(run(scenario, strategy))
+        for scenario, strategy in pairs
+        if (scenario, strategy) not in completed
+    ]
+    order = {pair: position for position, pair in enumerate(pairs)}
+    try:
+        for task in asyncio.as_completed(pending):
+            result = await task
+            results.append(result)
+            results.sort(key=lambda r: order[(r["scenario"], r["strategy"])])
+            temporary = checkpoint.with_suffix(".tmp")
+            temporary.write_text(
                 json.dumps(results, indent=2, ensure_ascii=False), encoding="utf-8"
             )
+            temporary.replace(checkpoint)
+            print(
+                f"[{len(results)}/{len(pairs)}] {result['scenario']} {result['strategy']}: {result['state']}",
+                flush=True,
+            )
+            if on_progress:
+                on_progress(len(results), len(pairs), result["state"])
+    finally:
+        for task in pending:
+            if not task.done():
+                task.cancel()
+        await asyncio.gather(*pending, return_exceptions=True)
     report(output, results, settings, conditions)
+    return results
 
 
 if __name__ == "__main__":
     asyncio.run(main())
-
