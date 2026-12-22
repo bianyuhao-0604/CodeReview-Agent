@@ -45,15 +45,18 @@ jobs:
           node-version: 24
       - run: uv sync --locked
         working-directory: apps/api
-      - run: uv run uvicorn code_review_agent.main:app --host 127.0.0.1 --port 8000 > /tmp/review-api.log 2>&1 &
-        working-directory: apps/api
       - run: pnpm install --frozen-lockfile
         working-directory: apps/web
+      - run: pnpm build
+        working-directory: apps/web
+      - run: uv run --project apps/api uvicorn code_review_agent.local_app:app --host 127.0.0.1 --port 8765 > /tmp/review-api.log 2>&1 &
+      - run: for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8765/health && exit 0; sleep 1; done; cat /tmp/review-api.log; exit 1
       - run: pnpm exec playwright install --with-deps chromium
         working-directory: apps/web
       - run: pnpm e2e
         working-directory: apps/web
-
+        env:
+          REVIEW_SINGLE_PORT_URL: http://127.0.0.1:8765
 
   benchmark:
     runs-on: ubuntu-latest
@@ -85,12 +88,12 @@ jobs:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
       - run: uv sync --locked --project apps/api
+      - run: docker pull mongo:7
       - run: docker build -f evaluation/Dockerfile -t code-review-benchmark:local .
       - run: uv run --project apps/api python evaluation/run_eval.py --repair
-      - run: python -c 'import json; rows=json.load(open("data/repair-evaluation/results.json")); assert len(rows)==16 and all(r["state"]=="completed" for r in rows), "Benchmark verification failed or blocked"'
+      - run: python -c 'import json; rows=json.load(open("data/repair-evaluation/results.json")); assert len(rows)==80 and all(r["state"]=="verified" for r in rows), "Benchmark verification failed or blocked"'
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: repair-evaluation
           path: data/repair-evaluation
-
