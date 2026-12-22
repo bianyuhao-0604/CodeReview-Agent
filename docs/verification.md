@@ -15,3 +15,7 @@ A separate locked uv environment was created from scratch and all 20 backend tes
 Baseline app TypeScript and Vite build passed. Five domain tests passed, one Mongo integration test skipped because no local MongoDB is configured. Browser responsive/edit workflow passed in Edge. Mock comparison: 16 runs, 16 blocked by unavailable Docker, no verified repair-success measurement. No live paid model request was made.
 
 Final local regression: 77 backend tests passed, one opt-in live model test skipped, Ruff and Mypy passed. Both React builds, the main frontend Vitest test, five benchmark domain tests, three workbench Playwright flows and one baseline Playwright flow passed. The MongoDB integration test was skipped. Docker acceptance remains unverified.
+
+## v0.3.0 final local verification
+
+127 Python tests passed, one opt-in paid provider test skipped. Ruff check/format, Mypy, TypeScript and production build passed. Vitest passed, four Playwright workbench flows passed against the actual single-port launch at 8767. The trusted baseline 14 domain/API checks and five browser checks passed; fixed injections detected 14 of 20 defects, with six MongoDB-dependent cases blocked. RAG target path recall improved from 19/21 to 21/21. Docker CLI/daemon and MongoDB unavailable; container acceptance and full real-model matrix remain unverified. Local Qwen pilots produced 13 failed runs and one blocked candidate; exact conditions and data are in final-evaluation.md.

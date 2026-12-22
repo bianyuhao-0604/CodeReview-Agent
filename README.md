@@ -1,94 +1,124 @@
-# CodeReview Agent
+# CodeReview Agent · v0.3.0
 
-本地多语言代码审查工作台，安全导入代码、混合检索、异步审查与证据校验。
+面向多语言仓库的本地 AI 代码审查与修复工作台。结合 Tree-sitter、混合 RAG、模型协议适配、多智能体及 ReAct，支持从缺陷证据到受控补丁验证的完整工作流设计。
 
-![Mock 审查工作台](docs/assets/workbench.png)
+![自动修复与实验工作台](docs/assets/final-workbench.png)
+
+## 核心工程问题
+
+- **上下文定位** — SQLite FTS5/BM25、局部向量检索、RRF 与任务词重排，避免直接提交整个仓库。
+- **可审计执行** — Pydantic 结构化工具、计划、检索、诊断、补丁、测试和验证事件，SSE 展示执行记录。
+- **修复安全** — 临时 Git 快照、唯一原文匹配、受保护测试文件、无任意命令执行、固定 Docker 验收。
+- **公平实验** — 20 个场景，四种策略，显式 Token/时间/迭代预算，分别记录 verified、failed、blocked、cancelled。
 
 ## 快速开始
 
-安装 Python 3.11+、uv、Node.js 和 pnpm。从仓库根目录启动两个终端。
+Windows 已准备好依赖的工作区：
 
-```sh
-cd apps/api
-uv sync
-uv run uvicorn code_review_agent.main:app --host 127.0.0.1 --port 8000
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/start-local.ps1
 ```
 
+打开 http://127.0.0.1:8765。可切换「代码审查」与「自动修复」。默认 Demo / Mock，无需 API Key。
+
+新环境请先安装 Python 3.11+、uv、Node.js 和 pnpm，执行：
+
 ```sh
+uv sync --locked --project apps/api
 cd apps/web
-pnpm install
-pnpm dev
+pnpm install --frozen-lockfile
+pnpm build
+cd ../..
+uv run --project apps/api uvicorn code_review_agent.local_app:app --host 127.0.0.1 --port 8765
 ```
 
-Windows 当前工作区可运行 `powershell -ExecutionPolicy Bypass -File scripts/start-local.ps1` 一键构建前端并启动集成服务，浏览器自动打开 http://127.0.0.1:8765。Docker 用户可运行 `docker compose up --build`（本地未验证）。
-
-一键启动使用 http://127.0.0.1:8765，双终端开发使用 http://127.0.0.1:5173。打开页面后，选择「体验多语言 Demo」并开始检查。默认 Demo / Mock，确定性本地规则生成审查候选。真实调用可在模型设置中选择国内、国际或本地模型预设，查询模型列表、填写 API Key 和模型 ID，然后测试连接。
+单端口服务同时提供已构建的 React 页面、REST API 和 SSE。模型设置支持 GPT、Claude、Gemini、DeepSeek、Qwen、Kimi、GLM、MiniMax、豆包及其他兼容平台，详见 [模型配置](docs/model-providers.md)。
 
 ## 架构
 
 ```mermaid
 flowchart LR
-  UI[React workbench] --> API[FastAPI]
-  API --> Ingest[Safe import]
-  Ingest --> DB[(SQLite)]
-  DB --> RAG[Tree-sitter + FTS5 + vector RRF]
-  RAG --> Agents[Parallel category agents]
-  Agents --> Verify[Evidence verification]
-  Verify --> Reports[JSON and Markdown]
-  Agents --> Provider[Mock / OpenAI Chat / Responses / Claude / Gemini]
+  UI[React workbench] --> API[FastAPI REST / SSE]
+  API --> Import[Safe import / snapshot]
+  Import --> DB[(SQLite)]
+  DB --> RAG[Tree-sitter + BM25 + vectors + rerank]
+  RAG --> Review[Parallel review agents]
+  RAG --> Repair[Planner / Diagnosis / Repair]
+  Repair --> Provider[Unified model protocols]
+  Repair --> Patch[Validated structured edits]
+  Patch --> Runner[Fixed Docker verifier]
+  Runner -->|failure feedback| Repair
+  Runner --> Report[Diff / report / metrics]
+  Review --> Report
 ```
 
-结构化解析：Python、JavaScript、TypeScript、Java、Go。C/C++、C#、Rust、PHP、Ruby 使用文本行窗口。grammar 不可用或解析失败会降级。Embedding 为本地确定性 token hashing，向量使用 SQLite 持久化与 sqlite-vec 余弦排序（不可加载时使用 Python 余弦排序），FTS5 BM25 结合 RRF。
+结构化语言为 Python、JavaScript、TypeScript、Java、Go；其余注册语言使用文本切块。上传项目的通用修复支持既有导入语言生成补丁，当前自动测试配置限定纯 Python 标准库 unittest，保护识别出的测试、配置及 fixture 路径。项目原始文件保持不变。
 
-## 模型兼容性
+## Benchmark 与真实结果
 
-国内支持 DeepSeek、通义千问 Qwen、Kimi、智谱 GLM、MiniMax、豆包、混元、千帆及硅基流动等 OpenAI-compatible 服务。国际支持 OpenAI Chat/Responses、Claude Messages、Gemini GenerateContent、Grok、Mistral、Groq 和 OpenRouter；本地支持 Ollama、LM Studio、vLLM。提供服务商预设、自定义端点、模型列表和推理参数能力声明。详见 [模型适配指南](docs/model-providers.md)。
+Node.js + MongoDB 任务管理基准应用位于 [examples/node-mongodb-app](examples/node-mongodb-app)。包含 JWT、CRUD、租户隔离、分页统计和响应式页面。20 个缺陷场景覆盖 UI、数据库、安全、业务逻辑，每类 5 个。
 
-## 验证
+| 实验/验证 | 实际结果 |
+|---|---|
+| RAG 目标文件召回 | 19/21 → 21/21，固定 20 场景 |
+| 可信基准测试 | 14 项领域/API + 5 项浏览器通过 |
+| 可信缺陷注入 | 14 个预期失败，6 个依赖 MongoDB |
+| 最终 Mock 4×20 回归 | 80 次均生成候选补丁，80 次 blocked |
+| 真实 Qwen 1.5B，统一 UI 四策略 | 4 次失败，均未验证 |
+| 短上下文 Qwen 诊断 | 31.718 s、535 Token、生成候选 Diff，语义错误且 Docker 阻塞 |
 
-```sh
-cd apps/api
-uv run pytest
-cd ../web
-pnpm build
-pnpm test
-```
+![实际执行状态](docs/assets/repair-evaluation-status.svg)
 
-## 实测结果
+真实模型小规模实验未达到扩大规模的条件，完整 80 次真实模型对比尚未执行。所有真实测试通过率与回归率在 Docker 缺失时保持 N/A。[详细实测报告](docs/final-evaluation.md) · [真实案例](docs/repair-cases.md)。
 
-本地通过 65 项后端测试（1 项真实付费模型 smoke test 默认跳过）、Mypy、Ruff、TypeScript 生产构建、1 项 Vitest 测试和 2 项 Edge Playwright 测试。固定 Mock 样例命中预期问题 3/3，合并重复问题 3 条，检索到预期定义。详情见 [验证记录](docs/verification.md)。
+## 复现实验
 
-## 已知限制
-
-本地单用户原型。远程 Embedding、完整覆盖率及更多浏览器场景属于待完成项目。兼容端点允许自定义，默认能力未知，按协议及具体模型声明映射推理参数。模型的实际审查能力需真实凭据验证。代码在本地 SQLite 保存，远程模型调用发送必要代码片段。未经部署安全设计不应公开服务。上传项目代码不会被执行。
-
-MIT License.
-
-
-
-
-
-
-
-
-
-## 第二阶段：自动修复与 Benchmark
-
-进入工作台「自动修复」，选择 UI、数据库分页、资源权限或截止日期逻辑场景，配置 Direct、RAG、ReAct 或 Multi-Agent RAG ReAct 策略。任务在独立临时 Git 源码副本中生成结构化编辑、校验并输出统一 Diff，测试由固定 Docker runner 执行。支持取消、SSE、测试状态和补丁/报告下载。
-
-基准网站位于 `examples/node-mongodb-app/`，支持 JWT 登录、个人任务 CRUD、分页、统计与响应式页面。使用其 `docker-compose.yml` 启动 MongoDB 和网站。
-
-在仓库根目录构建隔离测试镜像并运行评估：
+安装并启动 Docker Desktop（Linux container 模式），确保 Docker daemon 可访问；然后：
 
 ```sh
+docker pull mongo:7
+docker pull python:3.12-slim
 docker build -f evaluation/Dockerfile -t code-review-benchmark:local .
+uv run --project apps/api python evaluation/evaluate_retrieval.py
 uv run --project apps/api python evaluation/run_eval.py --repair
 ```
 
-Mock 不需要密钥。真实模型配置见 [模型适配指南](docs/model-providers.md)。评估生成 JSON、CSV、Markdown 与 SVG 到 `data/repair-evaluation/`。本机无 Docker，16 次 Mock 对比实验均在测试阶段真实记录为 blocked，成功率不可计算。基准 MongoDB 测试也需要实际隔离数据库。
+真实模型四策略先对同一场景试运行：
 
-详细设计见 [自动修复与隔离](docs/repair.md)、[面试材料](docs/interview.md)。当前自动修复限定 Benchmark 受控源文件，不能直接修复任意上传项目；数据库查询工具在隔离数据库未接入时返回 blocked。
+```powershell
+$env:REVIEW_PROVIDER="openai_compatible"
+$env:REVIEW_BASE_URL="https://api.deepseek.com/v1"
+$env:REVIEW_MODEL="<your-model-id>"
+# 在当前终端安全配置 REVIEW_API_KEY 后运行
+uv run --project apps/api python evaluation/run_eval.py --repair --scenario ui-mobile --token-budget 100000 --time-budget 900 --run-name comparison
+```
 
-![自动修复工作台](docs/assets/repair-workbench.png)
+确认初始缺陷失败、修复后全套验收通过后，再运行完整 20×4。输出写入 Git 忽略的 data/repair-evaluation*。本地 Hugging Face 权重可通过 [本地模型服务](docs/local-model.md) 配置。
 
-[本地实际评估报告](docs/repair-evaluation-local.md) · [执行状态图](docs/assets/repair-evaluation-status.svg)
+## 工程验证
+
+```sh
+uv run --project apps/api ruff check apps/api
+uv run --project apps/api mypy apps/api/src
+uv run --project apps/api pytest apps/api/tests
+cd apps/web
+pnpm build
+pnpm test
+pnpm e2e
+```
+
+本机最终通过 127 项 Pytest（1 项真实付费模型测试默认跳过）、Ruff、Mypy、TypeScript、生产构建、Vitest 与单端口 4 项 Playwright。GitHub Actions 已配置后端、前端、Playwright、MongoDB 集成与 Docker benchmark 验收，Docker job 要求 80 次实际 verified 才能通过。远程 CI 未运行。
+
+## 文档
+
+- [修复与隔离设计](docs/repair.md)
+- [架构](docs/architecture.md)
+- [实验方法和结果](docs/final-evaluation.md)
+- [安全审计](docs/final-security.md)
+- [3–5 分钟演示及深度面试材料](docs/interview.md)
+
+## 已知限制
+
+当前为本地单用户工作台。Docker Desktop 与 MongoDB 在当前机器未安装或未可用，因此无法声称隔离验收通过。真实 Qwen 模型实验使用已有 1.5B 权重与 CPU，完整真实模型矩阵待更合适的模型及隔离环境。上传项目依赖第三方包、指定构建系统、复杂测试配置时，测试明确标记 blocked。Docker 隔离需要实际环境安全配置；公网运行还需要认证、授权、限流及独立执行基础设施。
+
+MIT License.
