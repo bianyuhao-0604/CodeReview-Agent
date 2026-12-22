@@ -1,4 +1,5 @@
 """Serve the built web application and API from one local process."""
+
 from pathlib import Path
 
 from fastapi.staticfiles import StaticFiles

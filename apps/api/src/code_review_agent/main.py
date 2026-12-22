@@ -14,6 +14,7 @@ from .model_catalog import presets as provider_presets
 from .provider_http import ProviderError, base_url, requires_key, validate_connection
 from .providers import provider_for
 from .rag import index
+from .repair_routes import register_repair_routes
 from .review import TERMINAL, ReviewEngine
 from .storage import default_repository
 
@@ -253,6 +254,7 @@ def create_app(repo=None):
             review, headers={"Content-Disposition": "attachment; filename=review.json"}
         )
 
+    register_repair_routes(app, repo, settings)
     return app
 
 
