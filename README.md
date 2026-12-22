@@ -71,3 +71,24 @@ MIT License.
 
 
 
+
+## 第二阶段：自动修复与 Benchmark
+
+进入工作台「自动修复」，选择 UI、数据库分页、资源权限或截止日期逻辑场景，配置 Direct、RAG、ReAct 或 Multi-Agent RAG ReAct 策略。任务在独立临时 Git 源码副本中生成结构化编辑、校验并输出统一 Diff，测试由固定 Docker runner 执行。支持取消、SSE、测试状态和补丁/报告下载。
+
+基准网站位于 `examples/node-mongodb-app/`，支持 JWT 登录、个人任务 CRUD、分页、统计与响应式页面。使用其 `docker-compose.yml` 启动 MongoDB 和网站。
+
+在仓库根目录构建隔离测试镜像并运行评估：
+
+```sh
+docker build -f evaluation/Dockerfile -t code-review-benchmark:local .
+uv run --project apps/api python evaluation/run_eval.py --repair
+```
+
+Mock 不需要密钥。真实模型配置见 [模型适配指南](docs/model-providers.md)。评估生成 JSON、CSV、Markdown 与 SVG 到 `data/repair-evaluation/`。本机无 Docker，16 次 Mock 对比实验均在测试阶段真实记录为 blocked，成功率不可计算。基准 MongoDB 测试也需要实际隔离数据库。
+
+详细设计见 [自动修复与隔离](docs/repair.md)、[面试材料](docs/interview.md)。当前自动修复限定 Benchmark 受控源文件，不能直接修复任意上传项目；数据库查询工具在隔离数据库未接入时返回 blocked。
+
+![自动修复工作台](docs/assets/repair-workbench.png)
+
+[本地实际评估报告](docs/repair-evaluation-local.md) · [执行状态图](docs/assets/repair-evaluation-status.svg)

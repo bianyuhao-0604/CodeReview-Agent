@@ -35,5 +35,11 @@ async def main():
     target.write_text(json.dumps(result,indent=2),encoding="utf-8")
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    import sys
+    if "--repair" in sys.argv:
+        from run_repair_eval import main as repair_main
+        asyncio.run(repair_main())
+    else:
+        asyncio.run(main())
+
 

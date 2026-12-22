@@ -55,3 +55,39 @@ jobs:
         working-directory: apps/web
 
 
+  benchmark:
+    runs-on: ubuntu-latest
+    services:
+      mongo:
+        image: mongo:7
+        ports: [27017:27017]
+    defaults:
+      run:
+        working-directory: examples/node-mongodb-app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.25.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm test
+        env:
+          MONGO_TEST_URL: mongodb://127.0.0.1:27017
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm e2e
+  repair-evaluation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --locked --project apps/api
+      - run: docker build -f evaluation/Dockerfile -t code-review-benchmark:local .
+      - run: uv run --project apps/api python evaluation/run_eval.py --repair
+      - uses: actions/upload-artifact@v4
+        with:
+          name: repair-evaluation
+          path: data/repair-evaluation
