@@ -1,4 +1,15 @@
-node_modules
-dist
-.env
+**
+!Dockerfile
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!index.html
+!tsconfig.json
+!vite.config.ts
+!client/
+!client/src/
+!client/src/**
+!server/
+!server/src/
+!server/src/**
 

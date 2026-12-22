@@ -81,7 +81,19 @@ jobs:
         env:
           MONGO_TEST_URL: mongodb://127.0.0.1:27017
       - run: pnpm exec playwright install --with-deps chromium
+      - run: docker compose -p review-ci-cold up -d --build
+      - run: |
+          for i in $(seq 1 40); do
+            if [ "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:4173/api/tasks)" = 401 ]; then exit 0; fi
+            sleep 1
+          done
+          docker compose -p review-ci-cold logs --tail 30
+          exit 1
       - run: pnpm e2e
+        env:
+          REVIEW_FULL_STACK_URL: http://127.0.0.1:4173
+      - run: docker compose -p review-ci-cold down --volumes
+        if: always()
   repair-evaluation:
     runs-on: ubuntu-latest
     steps:
