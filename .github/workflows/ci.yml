@@ -87,7 +87,10 @@ jobs:
       - run: uv sync --locked --project apps/api
       - run: docker build -f evaluation/Dockerfile -t code-review-benchmark:local .
       - run: uv run --project apps/api python evaluation/run_eval.py --repair
+      - run: python -c 'import json; rows=json.load(open("data/repair-evaluation/results.json")); assert len(rows)==16 and all(r["state"]=="completed" for r in rows), "Benchmark verification failed or blocked"'
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: repair-evaluation
           path: data/repair-evaluation
+
