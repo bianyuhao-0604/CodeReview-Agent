@@ -1,0 +1,16 @@
+services:
+  mongo:
+    image: mongo:7
+    networks: [private]
+  app:
+    build: .
+    environment:
+      MONGO_URL: mongodb://mongo:27017/tasks
+      JWT_SECRET: demo-only-local-secret-change-me-12345678
+    ports: ["127.0.0.1:4173:5173"]
+    networks: [private]
+    depends_on: [mongo]
+    command: ["sh","-c","pnpm server & pnpm dev"]
+networks:
+  private: {}
+
