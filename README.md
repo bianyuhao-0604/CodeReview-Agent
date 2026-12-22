@@ -20,9 +20,9 @@ pnpm install
 pnpm dev
 ```
 
-Windows 当前工作区也可运行 `powershell -ExecutionPolicy Bypass -File scripts/start-local.ps1` 启动。Docker 用户可运行 `docker compose up --build`（本地未验证）。
+Windows 当前工作区可运行 `powershell -ExecutionPolicy Bypass -File scripts/start-local.ps1` 一键构建前端并启动集成服务，浏览器自动打开 http://127.0.0.1:8765。Docker 用户可运行 `docker compose up --build`（本地未验证）。
 
-打开 http://127.0.0.1:5173，选择「体验多语言 Demo」并开始检查。默认 Demo / Mock，确定性本地规则生成审查候选。真实调用可在模型设置中选择国内、国际或本地模型预设，查询模型列表、填写 API Key 和模型 ID，然后测试连接。
+一键启动使用 http://127.0.0.1:8765，双终端开发使用 http://127.0.0.1:5173。打开页面后，选择「体验多语言 Demo」并开始检查。默认 Demo / Mock，确定性本地规则生成审查候选。真实调用可在模型设置中选择国内、国际或本地模型预设，查询模型列表、填写 API Key 和模型 ID，然后测试连接。
 
 ## 架构
 
@@ -63,6 +63,7 @@ pnpm test
 本地单用户原型。远程 Embedding、完整覆盖率及更多浏览器场景属于待完成项目。兼容端点允许自定义，默认能力未知，按协议及具体模型声明映射推理参数。模型的实际审查能力需真实凭据验证。代码在本地 SQLite 保存，远程模型调用发送必要代码片段。未经部署安全设计不应公开服务。上传项目代码不会被执行。
 
 MIT License.
+
 
 
 
