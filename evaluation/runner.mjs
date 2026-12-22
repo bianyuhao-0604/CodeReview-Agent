@@ -17,6 +17,3 @@ try{
  const success=unit.status===0&&browser.status===0&&passed===25&&failed===0;
  console.log(JSON.stringify({status:success?"passed":"failed",passed,failed,failures:failures.slice(0,40),database_observation,message:success?"All 25 unit, MongoDB and browser acceptance checks passed":"Acceptance or regression checks failed"}));process.exitCode=success?0:1;
 }catch{console.log(JSON.stringify({status:"failed",passed:0,failed:0,message:"Tests could not compile or execute",failures:[]}));process.exitCode=1;}
-
-
-

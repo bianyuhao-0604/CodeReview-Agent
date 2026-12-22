@@ -12,4 +12,3 @@
 | Privacy | data, model weights, dependencies, credentials, DBs and reports ignored by Git; uploaded repair history removed with project | Git checks and deletion API test |
 
 Container isolation reduces host exposure but is not a hostile-code security proof. A malicious program may attempt to manipulate its own test process; independent trusted validation, stronger VM isolation, authentication, rate limiting and restricted service deployment are necessary before public use. Internal Docker networking is limited to the disposable Mongo service and no published ports; verify daemon policies in the actual environment. Uploaded user-provided tests do not independently establish natural-language correctness.
-

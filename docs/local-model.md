@@ -14,5 +14,3 @@ python scripts/serve_local_model.py --model-dir "D:\models\qwen2.5-1.5b" --port 
 模型设置中选择 OpenAI Chat Completions，Base URL 为 http://127.0.0.1:8015/v1，模型名 qwen2.5-1.5b-local，密钥留空。该服务仅监听回环地址，不下载权重、不向外传输代码。忙时返回 429，客户端断开后尝试停止生成，遇到完整 JSON 对象提前结束。
 
 本地实验是模型调用与失败分析，尚无经过隔离测试的 verified 修复。建议真实对比实验优先使用已经配置的 DeepSeek 等能力更强的模型，保持同一模型、预算与测试标准。
-
-

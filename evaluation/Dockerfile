@@ -13,8 +13,3 @@ COPY evaluation/playwright.config.ts evaluation/vitest.config.ts evaluation/vite
 RUN mkdir -p /runner/work && chmod 755 /runner/work
 USER node
 ENTRYPOINT ["node","/runner/runner.mjs"]
-
-
-
-
-

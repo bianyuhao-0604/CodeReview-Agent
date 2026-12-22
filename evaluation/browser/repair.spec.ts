@@ -11,4 +11,3 @@ test("desktop columns",async({page})=>{await open(page,1200);await expect(page.l
 test("edit priority",async({page})=>{await open(page,800);await page.getByRole("button",{name:"编辑",exact:true}).click();await expect(page.getByLabel("优先级")).toHaveValue("high")});
 test("edit status",async({page})=>{await open(page,800);await page.getByRole("button",{name:"编辑",exact:true}).click();await expect(page.getByLabel("状态")).toHaveValue("doing")});
 test("pagination controls",async({page})=>{await open(page,800);await expect(page.getByRole("button",{name:"下一页"})).toBeDisabled()});
-

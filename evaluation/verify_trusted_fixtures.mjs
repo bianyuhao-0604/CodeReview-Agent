@@ -70,4 +70,3 @@ const report={scope:"Trusted baseline and fixed fixtures only; no model patches 
 const destination=join(root,"data","trusted-fixtures.json");
 writeFileSync(destination,JSON.stringify(report,null,2));
 console.log("Report:",destination);
-
