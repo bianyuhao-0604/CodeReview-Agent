@@ -1,8 +1,8 @@
-# CodeReview Agent · v0.3.0
+# CodeReview Agent · v0.4.0
 
 面向多语言仓库的本地 AI 代码审查与修复工作台。结合 Tree-sitter、混合 RAG、模型协议适配、多智能体及 ReAct，支持从缺陷证据到受控补丁验证的完整工作流设计。
 
-![自动修复与实验工作台](docs/assets/final-workbench.png)
+![Windows 实测自动修复工作台](docs/assets/windows-verified-workbench.png)
 
 ## 核心工程问题
 
@@ -19,7 +19,7 @@ Windows 已准备好依赖的工作区：
 powershell -ExecutionPolicy Bypass -File scripts/start-local.ps1
 ```
 
-打开 http://127.0.0.1:8765。可切换「代码审查」与「自动修复」。默认 Demo / Mock，无需 API Key。
+打开 http://127.0.0.1:8765。可切换「代码审查」与「自动修复」。默认 Demo / Mock，无需 API Key。使用现有 Ubuntu WSL 2 Docker Engine 时，可执行 `powershell -ExecutionPolicy Bypass -File scripts/start-local.ps1 -DockerWslDistro Ubuntu -Port 18765` 并打开对应端口。
 
 新环境请先安装 Python 3.11+、uv、Node.js 和 pnpm，执行：
 
@@ -61,15 +61,17 @@ Node.js + MongoDB 任务管理基准应用位于 [examples/node-mongodb-app](exa
 | 实验/验证 | 实际结果 |
 |---|---|
 | RAG 目标文件召回 | 19/21 → 21/21，固定 20 场景 |
-| 可信基准测试 | 14 项领域/API + 5 项浏览器通过 |
-| 可信缺陷注入 | 14 个预期失败，6 个依赖 MongoDB |
-| 最终 Mock 4×20 回归 | 80 次均生成候选补丁，80 次 blocked |
+| 干净隔离基准 | 25/25 项单元、MongoDB/API 与 Chromium 验收通过 |
+| 四类代表性 Mock 修复 | 4/4 verified，修复后各 25/25，回归率 0% |
+| 完整 Mock 首轮 | 80 次，77 verified、2 failed、1 blocked |
+| 完整 Mock 第二轮 | 80 次，79 verified、1 blocked；单独复测后 80 个策略与场景组合均 verified |
+| ReAct 反馈诊断 | 脚本化候选第一次 21/25，通过实际反馈修复后 25/25，2 次迭代 |
 | 真实 Qwen 1.5B，统一 UI 四策略 | 4 次失败，均未验证 |
 | 短上下文 Qwen 诊断 | 31.718 s、535 Token、生成候选 Diff，语义错误且 Docker 阻塞 |
 
 ![实际执行状态](docs/assets/repair-evaluation-status.svg)
 
-真实模型小规模实验未达到扩大规模的条件，完整 80 次真实模型对比尚未执行。所有真实测试通过率与回归率在 Docker 缺失时保持 N/A。[详细实测报告](docs/final-evaluation.md) · [真实案例](docs/repair-cases.md)。
+真实模型历史 Qwen 小试尚未满足扩大规模条件。新工作台支持使用用户会话中的 DeepSeek 等真实模型进行 4 次小试，全部 verified 后执行 80 次矩阵。真实模型指标需在实际运行后记录。[详细实测报告](docs/final-evaluation.md) · [真实案例](docs/repair-cases.md)。
 
 ## 复现实验
 
@@ -80,10 +82,12 @@ docker pull mongo:7
 docker pull python:3.12-slim
 docker build -f evaluation/Dockerfile -t code-review-benchmark:local .
 uv run --project apps/api python evaluation/evaluate_retrieval.py
-uv run --project apps/api python evaluation/run_eval.py --repair
+uv run --project apps/api python evaluation/run_eval.py --repair --baseline-only
+uv run --project apps/api python evaluation/run_eval.py --repair --run-name final --concurrency 2
+uv run --project apps/api python evaluation/verify_feedback.py
 ```
 
-真实模型四策略先对同一场景试运行：
+真实模型可在 Web 工作台保存模型设置后点击「开始真实模型对比实验」。也可以使用进程环境变量执行同一场景的四策略小试：
 
 ```powershell
 $env:REVIEW_PROVIDER="openai_compatible"
@@ -107,7 +111,7 @@ pnpm test
 pnpm e2e
 ```
 
-本机最终通过 127 项 Pytest（1 项真实付费模型测试默认跳过）、Ruff、Mypy、TypeScript、生产构建、Vitest 与单端口 4 项 Playwright。GitHub Actions 已配置后端、前端、Playwright、MongoDB 集成与 Docker benchmark 验收，Docker job 要求 80 次实际 verified 才能通过。远程 CI 未运行。
+本机通过 129 项 Pytest（1 项真实模型测试默认跳过）、Ruff、Mypy、TypeScript、生产构建、Web Vitest、示例应用真实 MongoDB Vitest 6 项、Compose 冷启动 Playwright 2 项和单端口工作台 Playwright 4 项。GitHub Actions 已配置后端、前端、Compose 全栈浏览器、MongoDB 集成与 Docker Benchmark 验收。远程 CI 尚未运行。
 
 ## 文档
 
@@ -119,6 +123,6 @@ pnpm e2e
 
 ## 已知限制
 
-当前为本地单用户工作台。本机已安装 Docker Desktop，后端启动遇到文件跨盘重命名错误；已验证 WSL 2 Docker Engine、官方 hello-world 和 MongoDB 7.0.50，并通过示例应用的 6 项 Vitest（含真实数据库/API 集成测试）。历史 Mock 批次仍为 blocked，新的容器验收结果以实验报告为准。真实 Qwen 模型实验使用已有 1.5B 权重与 CPU，完整真实模型矩阵待更合适的模型及隔离环境。上传项目依赖第三方包、指定构建系统、复杂测试配置时，测试明确标记 blocked。Docker 隔离需要实际环境安全配置；公网运行还需要认证、授权、限流及独立执行基础设施。
+当前为本地单用户工作台。本机已安装 Docker Desktop，后端启动遇到文件跨盘重命名错误；已验证 WSL 2 Docker Engine、官方 hello-world 和 MongoDB 7.0.50，并通过示例应用的 6 项 Vitest（含真实数据库/API 集成测试）。两轮完整 Mock 和单独复测均有真实容器验收结果，历史 blocked 记录完整保留。真实 Qwen 模型实验使用已有 1.5B 权重与 CPU；完整真实模型矩阵仍需要有效模型凭据与四策略小试通过。上传项目依赖第三方包、指定构建系统、复杂测试配置时，测试明确标记 blocked。Docker 隔离需要实际环境安全配置；公网运行还需要认证、授权、限流及独立执行基础设施。
 
 MIT License.

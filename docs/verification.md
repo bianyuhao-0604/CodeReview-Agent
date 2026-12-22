@@ -19,3 +19,10 @@ Final local regression: 77 backend tests passed, one opt-in live model test skip
 ## v0.3.0 final local verification
 
 127 Python tests passed, one opt-in paid provider test skipped. Ruff check/format, Mypy, TypeScript and production build passed. Vitest passed, four Playwright workbench flows passed against the actual single-port launch at 8767. The trusted baseline 14 domain/API checks and five browser checks passed; fixed injections detected 14 of 20 defects, with six MongoDB-dependent cases blocked. RAG target path recall improved from 19/21 to 21/21. Docker CLI/daemon and MongoDB unavailable; container acceptance and full real-model matrix remain unverified. Local Qwen pilots produced 13 failed runs and one blocked candidate; exact conditions and data are in final-evaluation.md.
+
+
+## v0.4.0 Windows verification
+
+WSL 2 Docker Engine and MongoDB 7.0.50 are operational. The clean isolated benchmark passed 25/25 twice. The second full 80-trial Mock matrix recorded 79 verified and one infrastructure-blocked result; the remaining combination independently verified on retest. The scripted feedback diagnostic observed 21/25 on the first patch and 25/25 on the revised patch in the actual Docker runner. The reference comparisons, retry and historical results are recorded in [final-evaluation.md](final-evaluation.md).
+
+129 Python tests passed, one opt-in real provider test skipped; Ruff, Mypy, TypeScript, Vite production builds, Web Vitest, six example integration/domain tests, two Compose/browser tests and four single-port workbench Playwright tests passed locally. The Python uploaded-profile Docker test failed before a controlled edit and passed after it. The real-model Web batch is available for a session-configured provider; the full live comparison is gated on a verified four-strategy pilot. Hosted CI execution is pending.
