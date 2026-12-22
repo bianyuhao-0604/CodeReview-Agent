@@ -1,4 +1,4 @@
-param([int]$Port = 8765)
+param([int]$Port = 8765, [switch]$NoBrowser)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $web = Join-Path $root 'apps/web'
@@ -36,7 +36,7 @@ try {
     if (-not $ready) { Get-Content "$logs/server.err.log" -Tail 30; throw 'Server failed to start.' }
     Write-Host "CodeReview Agent: $url" -ForegroundColor Green
     Write-Host 'Press Ctrl+C to stop the server.'
-    Start-Process $url
+    if (-not $NoBrowser) { Start-Process $url }
     Wait-Process -Id $api.Id
 } finally {
     if ($api -and -not $api.HasExited) { Stop-Process -Id $api.Id }

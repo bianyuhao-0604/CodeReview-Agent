@@ -15,6 +15,9 @@ class Preset:
 
 PRESETS = (
     Preset(
+        "local_qwen", "本地 Qwen · 8015", "openai_compatible", "http://127.0.0.1:8015/v1", "本地"
+    ),
+    Preset(
         "openai",
         "OpenAI · GPT",
         "openai_compatible",

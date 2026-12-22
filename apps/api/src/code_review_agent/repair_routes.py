@@ -26,9 +26,12 @@ def register_repair_routes(app, repo, settings):
         data_root = (ROOT / "data").resolve()
         names = (
             "repair-evaluation",
+            "repair-evaluation-final",
             "repair-evaluation-live",
             "repair-evaluation-live-small-output",
             "repair-evaluation-live-comparison",
+            "repair-evaluation-live-reranked",
+            "repair-evaluation-live-focused",
         )
         reports = []
         for name in names:
@@ -38,6 +41,10 @@ def register_repair_routes(app, repo, settings):
             csv_path = folder / "summary.csv"
             conditions_path = folder / "conditions.json"
             if not csv_path.is_file() or not conditions_path.is_file():
+                continue
+            if not csv_path.resolve().is_relative_to(
+                folder
+            ) or not conditions_path.resolve().is_relative_to(folder):
                 continue
             conditions = json.loads(conditions_path.read_text(encoding="utf-8"))
             with csv_path.open(encoding="utf-8", newline="") as stream:
