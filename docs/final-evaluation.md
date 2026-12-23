@@ -12,7 +12,7 @@ Docker Engine 29.1.3、MongoDB 7.0.50、Node 24、Chromium。干净基准两次�
 
 ### 第二轮完整 80 次（统一条件）
 
-重建镜像并加入 MongoDB 就绪检查、固定 Fixture 初始化顺序后，运行第二轮完整矩阵。实际镜像 ID 及源码哈希记录在 `data/repair-evaluation-final/conditions.json`。79 verified、0 failed、1 blocked、0 cancelled。
+重建镜像并加入 MongoDB 就绪检查、固定 Fixture 初始化顺序后，运行第二轮完整矩阵。实际镜像 ID 及源码哈希记录在 `data/repair-evaluation-final-wsl-second-pass/conditions.json`。79 verified、0 failed、1 blocked、0 cancelled。
 
 | 策略 | 运行 | verified | failed | blocked | 全量验证率 | 测试通过率 | 回归率 | 平均秒数 | 平均工具调用 | 平均迭代 |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -27,6 +27,19 @@ Docker Engine 29.1.3、MongoDB 7.0.50、Node 24、Chromium。干净基准两次�
 
 `security-patch-owner / multi` 在补充独立数据库重建的有限环境重试后重新运行。初始验收 24 通过、1 失败（cross-user update denied），修复后 25 通过、0 失败，耗时 24.86 秒，实际状态 verified。该单独批次在 `data/repair-evaluation-retry/`，不混入第二轮公平对比的耗时或成功率。至此全部 80 个策略与场景组合均至少取得一次真实 verified。
 
+### 第三轮完整 80 次（有限环境重试）
+
+使用 `mongo-readiness-retry-v3` 运行完整矩阵，79 verified、1 blocked，记录 4 次一次性数据库环境重试。结果保存在 `data/repair-evaluation-final-wsl-third-pass/`，当前 `data/repair-evaluation-final/` 亦为此批次。
+
+| 策略 | verified/运行 | blocked | 全量验证率 | 测试通过率 | 回归率 | 平均秒数 | 环境重试 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Direct | 19/20 | 1 | 95% | 100% | 0% | 23.281 | 1 |
+| RAG | 20/20 | 0 | 100% | 100% | 0% | 23.205 | 1 |
+| ReAct | 20/20 | 0 | 100% | 100% | 0% | 22.602 | 0 |
+| Multi-Agent | 20/20 | 0 | 100% | 100% | 0% | 24.067 | 2 |
+
+`db-pagination / direct` 在初始缺陷验收前，两次临时 MongoDB 启动均退出，Docker 实际返回 `exit=14`、`oom=false`；即便后续补丁通过 25 项测试，也保留 blocked。该组合在第二轮已 verified。独立空库探测实际观察到 `/data/db` 使用 201 MiB（256 MiB 配额的 79%），其中 journal 占 201 MiB。已调整新运行协议为 512 MiB 临时数据目录、768 MiB 内存、256 PID 上限，并增加有界启动诊断。退出码的根因尚未由日志完全确认；此资源调整后的完整容器复测尚待执行。
+
 ### 真实测试反馈迭代
 
 `evaluation/verify_feedback.py` 使用明确标记的脚本化候选补丁替代模型输出，测试仍在真实 Docker 环境执行。初始 UI 缺陷检测成功，第一次错误修复造成 21 通过、4 失败（含新增 2 项回归），第二次收到实际失败反馈后修复到 25 通过、0 失败。整个测试经历 2 次修复迭代、10 次工具调用、64.141 秒。该诊断独立于 Mock 矩阵和真实模型实验。
@@ -38,7 +51,7 @@ Docker Engine 29.1.3、MongoDB 7.0.50、Node 24、Chromium。干净基准两次�
 - 上传 Python 项目的实际受控 unittest 初始 0 通过、1 失败，应用固定补丁后 1 通过、0 失败，原始快照未变更。
 - 单端口工作台 Playwright 4 项通过，覆盖 Provider 设置、代码审查、20 个 Benchmark 场景及四种策略的选择、实际 verified 状态、工具时间线和补丁/报告导出。
 
-![Windows 工作台实际 verified 结果](assets/windows-verified-workbench.png)
+![Windows 工作台实际 verified 结果与第二轮完整矩阵](assets/windows-verified-workbench.png)
 
 ![多语言代码审查实测](assets/windows-review-workbench.png)
 

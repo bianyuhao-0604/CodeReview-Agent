@@ -6,7 +6,7 @@
 
 - 基于 FastAPI、React、Tree-sitter 和 SQLite 实现多语言代码审查、BM25/向量混合 RAG、模型协议统一适配与 SSE 执行工作台。
 - 设计 Planner、Retrieval、Diagnosis、Repair、Test、Verifier、Reporter 工作流，支持结构化工具调用、跨文件精确补丁、迭代预算、取消及测试反馈，保留原项目并在隔离副本中修复。
-- 构建 Node.js + MongoDB 基准应用及 20 个四类缺陷任务，完成两轮各 80 次真实 Docker 验收的 Mock 对比；第二轮 79/80 verified，阻塞任务独立复测通过，80 个策略与场景组合均取得实际验收通过。
+- 构建 Node.js + MongoDB 基准应用及 20 个四类缺陷任务，完成三轮各 80 次真实 Docker 验收的 Mock 对比；后两轮各 79/80 verified，阻塞任务与跨批次验收结果均完整保留，80 个策略与场景组合均取得实际验收通过。
 - 通过任务词重排和上下文分配，将固定场景目标文件召回由 19/21 提升到 21/21；在 WSL 2 完成 Docker/MongoDB 隔离环境、25 项干净基准验收、真实全栈 Playwright 测试与失败反馈迭代验证。
 
 ## English résumé
@@ -15,7 +15,7 @@
 
 - Implemented a FastAPI/React workbench with Tree-sitter parsing, hybrid SQLite retrieval, provider adapters and SSE progress.
 - Designed bounded multi-agent/ReAct repair with structured tool calls, exact-context multi-file edits, cancellation, isolated test profiles and auditable reports.
-- Built a 20-task Node.js/MongoDB benchmark across UI, database, security and logic defects, ran two 80-trial Mock comparisons with real Docker acceptance tests; the second verified 79/80, and a separate retest verified the remaining combination.
+- Built a 20-task Node.js/MongoDB benchmark across UI, database, security and logic defects, ran three 80-trial Mock comparisons with real Docker acceptance tests; each of the last two verified 79/80, and all 80 strategy/task combinations verified across the measured runs and separate retest.
 - Improved target-file recall from 19/21 to 21/21 on the fixed benchmark. Verified the clean 25-test suite, disposable MongoDB, real full-stack browser workflow and two-step repair feedback. Recorded historical local Qwen pilot failures separately.
 
 ## 3–5 分钟演示

@@ -301,7 +301,7 @@ def mock_edits(files):
 
 
 class DockerRunner:
-    protocol_version = "mongo-readiness-retry-v3"
+    protocol_version = "mongo-bounded-storage-v4"
 
     async def run(self, folder):
         result = await self._run_once(folder)
@@ -365,11 +365,13 @@ class DockerRunner:
                 "--network-alias",
                 "mongo",
                 "--memory",
-                "512m",
+                "768m",
                 "--cpus",
                 "1",
+                "--pids-limit",
+                "256",
                 "--tmpfs",
-                "/data/db:rw,size=256m",
+                "/data/db:rw,size=512m",
                 "--tmpfs",
                 "/data/configdb:rw,size=32m",
                 "mongo:7",
@@ -408,6 +410,15 @@ class DockerRunner:
                         message += (
                             " (" + state.decode("ascii", errors="replace").strip()[:100] + ")"
                         )
+                    _, logs = await command("logs", "--tail", "30", mongo)
+                    for diagnostic in (
+                        b"No space left on device",
+                        b"Permission denied",
+                        b"Address already in use",
+                    ):
+                        if diagnostic.lower() in logs.lower():
+                            message += "; " + diagnostic.decode("ascii")
+                            break
                 except TimeoutError:
                     pass
                 return TestResult(status="blocked", message=message)

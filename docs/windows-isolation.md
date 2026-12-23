@@ -57,6 +57,8 @@ uv run --project apps/api python evaluation/run_eval.py --repair --run-name fina
 
 首轮完整 Docker Mock 评估执行 80 次，77 verified、2 failed、1 blocked。三个未验证结果均缺少 6 项数据库检查的完整执行，不能记为成功。首轮记录保存在 `data/repair-evaluation-final-wsl-first-pass/`。为降低初始化竞争，已补充 Docker 内 MongoDB ping、容器内连接探测，以及固定 Fixture 的索引初始化与重建顺序。重建镜像后干净基准再次通过 25/25；第二轮完整 80 次取得 79 verified、1 blocked。唯一阻塞场景在补充一次有限数据库重建重试后单独复测通过，保存为 `data/repair-evaluation-retry/`。两轮完整批次与独立复测的结果见 [最终实验记录](final-evaluation.md)。
 
+第三轮完整 80 次记录 79 verified、1 blocked，失败的数据库启动重试保留实际 `exit=14` 和 `oom=false`。独立启动探测 10 次均成功；空库数据目录实际使用 201 MiB，原 256 MiB tmpfs 仅余 56 MiB。为增加受限存储余量，最新 runner 将 MongoDB 数据 tmpfs 调整为 512 MiB、内存 768 MiB、PID 上限 256，保留内部网络和一次环境重试。新资源配置的实际容器复测仍待执行；此前原始第三轮数据单独归档。
+
 如果完整评估中途停止，在原命令末尾追加 `--resume` 可以继续未完成场景。恢复时会校验模型、预算、源码哈希、镜像 ID、策略以及并发数等实验条件。
 
 用户也可在 Web 工作台的模型设置中配置真实模型凭据，选择 Benchmark 场景后点击「开始真实模型对比实验」。服务在内存中复用该会话配置，先运行四策略小试；只有全部 verified 才启动完整 80 次。批次支持取消与查看进度，模型密钥不会写入评估文件。
