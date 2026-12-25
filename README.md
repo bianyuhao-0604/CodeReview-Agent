@@ -66,13 +66,17 @@ Node.js + MongoDB 任务管理基准应用位于 [examples/node-mongodb-app](exa
 | 完整 Mock 首轮 | 80 次，77 verified、2 failed、1 blocked |
 | 完整 Mock 第二轮 | 80 次，79 verified、1 blocked；单独复测后 80 个策略与场景组合均 verified |
 | 完整 Mock 第三轮 | 80 次，79 verified、1 blocked，4 次环境重试；阻塞组合在第二轮已 verified |
+| 完整 Mock 第四轮（v4） | 80 次，80 verified、0 blocked、0 环境重试 |
+| 真实 DeepSeek 20×4 | 80 次，72 verified、8 failed，全量验证率 90%，0 环境重试 |
 | ReAct 反馈诊断 | 脚本化候选第一次 21/25，通过实际反馈修复后 25/25，2 次迭代 |
 | 真实 Qwen 1.5B，统一 UI 四策略 | 4 次失败，均未验证 |
 | 短上下文 Qwen 诊断 | 31.718 s、535 Token、生成候选 Diff，语义错误且 Docker 阻塞 |
 
-![第三轮实际执行状态](docs/assets/repair-evaluation-status.svg)
+![第四轮 Mock 实际执行状态](docs/assets/repair-evaluation-status.svg)
 
-真实模型历史 Qwen 小试尚未满足扩大规模条件。新工作台支持使用用户会话中的 DeepSeek 等真实模型进行 4 次小试，全部 verified 后执行 80 次矩阵。真实模型指标需在实际运行后记录。[详细实测报告](docs/final-evaluation.md) · [真实案例](docs/repair-cases.md)。
+DeepSeek `deepseek-flash` 在查询感知检索修复后先取得四策略小试 4/4 verified，再完成完整 80 次矩阵。Direct 与 ReAct 各 20/20 verified，RAG 17/20，Multi-Agent 15/20；模型报告总 Token 为 343068。原始结果位于 `data/repair-evaluation-live-final/`，历史 Qwen 失败记录继续保留。[详细实测报告](docs/final-evaluation.md) · [真实案例](docs/repair-cases.md)。
+
+![DeepSeek 真实模型实际执行状态](docs/assets/live-repair-evaluation-status.svg)
 
 ## 复现实验
 
@@ -112,7 +116,7 @@ pnpm test
 pnpm e2e
 ```
 
-本机通过 129 项 Pytest（1 项真实模型测试默认跳过）、Ruff、Mypy、TypeScript、生产构建、Web Vitest、示例应用真实 MongoDB Vitest 6 项、Compose 冷启动 Playwright 2 项和单端口工作台 Playwright 4 项。GitHub Actions 已配置后端、前端、Compose 全栈浏览器、MongoDB 集成与 Docker Benchmark 验收。远程 CI 尚未运行。
+本机通过 130 项 Pytest（1 项真实模型测试默认跳过）、Ruff、Mypy、TypeScript、生产构建、Web Vitest、示例应用真实 MongoDB Vitest 6 项、Compose 冷启动 Playwright 2 项和单端口工作台 Playwright 4 项。GitHub Actions 已配置后端、前端、Compose 全栈浏览器、MongoDB 集成与 Docker Benchmark 验收。远程 CI 尚未运行。
 
 ## 文档
 
@@ -124,6 +128,6 @@ pnpm e2e
 
 ## 已知限制
 
-当前为本地单用户工作台。本机已安装 Docker Desktop，后端启动遇到文件跨盘重命名错误；已验证 WSL 2 Docker Engine、官方 hello-world 和 MongoDB 7.0.50，并通过示例应用的 6 项 Vitest（含真实数据库/API 集成测试）。三轮完整 Mock 和单独复测均有真实容器验收结果，历史 blocked 记录完整保留。真实 Qwen 模型实验使用已有 1.5B 权重与 CPU；完整真实模型矩阵仍需要有效模型凭据与四策略小试通过。最新 MongoDB 临时存储配额调整已通过本地静态检查与 Pytest，实际容器复测待执行。上传项目依赖第三方包、指定构建系统、复杂测试配置时，测试明确标记 blocked。Docker 隔离需要实际环境安全配置；公网运行还需要认证、授权、限流及独立执行基础设施。
+当前为本地单用户工作台。本机已安装 Docker Desktop，后端启动遇到文件跨盘重命名错误；已验证 WSL 2 Docker Engine、官方 hello-world 和 MongoDB 7.0.50，并通过示例应用的 6 项 Vitest（含真实数据库/API 集成测试）。四轮完整 Mock 和单独复测均有真实容器验收结果，历史 blocked 记录完整保留。第四轮 v4 资源配置下 80/80 verified，未发生环境重试；历史 `exit=14` 根因尚未由日志完全确认。真实 Qwen 模型实验使用已有 1.5B 权重与 CPU，历史小试失败记录完整保留；DeepSeek `deepseek-flash` 完整矩阵为 72/80 verified，8 个 failed 组合仍需通过模型输出与补丁流程改进提高稳定性。上传项目依赖第三方包、指定构建系统、复杂测试配置时，测试明确标记 blocked。Docker 隔离需要实际环境安全配置；公网运行还需要认证、授权、限流及独立执行基础设施。
 
 MIT License.

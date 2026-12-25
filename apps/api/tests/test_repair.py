@@ -290,6 +290,22 @@ def test_ui_retrieval_includes_layout():
     assert sum(len(e["snippet"]) for e in evidence) <= 3600
 
 
+def test_database_count_retrieval_includes_defective_query():
+    from code_review_agent.ingestion import source_file
+    from code_review_agent.rag import index
+    from code_review_agent.repair import repair_retrieve
+
+    scenario = scenarios()["database-count"]
+    repo = Repository(":memory:")
+    files = [source_file(p, c.encode())[0] for p, c in source_snapshot(scenario).items()]
+    pid = repo.create("retrieve", [f for f in files if f], [])["id"]
+    index(repo, pid)
+    evidence = repair_retrieve(repo, pid, scenario["task"])
+    app = next(e for e in evidence if e["file_path"] == "server/src/app.ts")
+    assert "Task.countDocuments({})" in app["snippet"]
+    assert sum(len(e["snippet"]) for e in evidence) <= 3600
+
+
 def test_verifier_rejects_unrelated_baseline_failure():
     from code_review_agent.repair import DockerRunner
 

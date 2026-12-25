@@ -47,7 +47,7 @@ uv run --project apps/api python evaluation/run_eval.py --repair --run-name fina
 
 使用临时容器、512 MiB 内存限制、单 CPU、临时数据库目录，并仅在 `127.0.0.1:27019` 发布 MongoDB 端口。通过 `MONGO_TEST_URL=mongodb://127.0.0.1:27019` 执行示例应用 `pnpm test`，真实 MongoDB 测试及 5 项领域测试全部通过。集成测试覆盖注册登录、JWT、资源所有者隔离、查询分页、更新、统计、删除及未认证请求拒绝。测试创建独立随机数据库，结束后删除数据库和对应临时容器。
 
-后端 129 项 Pytest 通过（1 项真实模型测试跳过），Ruff 与 Mypy 通过；示例应用和 Web 工作台 TypeScript、构建与现有 Vitest 通过。
+后端 130 项 Pytest 通过（1 项真实模型测试跳过），Ruff 与 Mypy 通过；示例应用和 Web 工作台 TypeScript、构建与现有 Vitest 通过。
 
 基准网站 Docker Compose 冷启动成功，使用 Windows Edge 的 Playwright 2 项浏览器测试通过。真实全栈测试完成注册、登录、创建、编辑、删除和空列表确认，直接访问 Vite、Express 和独立 MongoDB，随后清理 Compose 项目。可复现命令为 `docker compose up -d --build`，设置 `REVIEW_FULL_STACK_URL=http://127.0.0.1:4173` 后执行 `pnpm e2e`，完成后 `docker compose down --volumes`。
 
@@ -57,7 +57,11 @@ uv run --project apps/api python evaluation/run_eval.py --repair --run-name fina
 
 首轮完整 Docker Mock 评估执行 80 次，77 verified、2 failed、1 blocked。三个未验证结果均缺少 6 项数据库检查的完整执行，不能记为成功。首轮记录保存在 `data/repair-evaluation-final-wsl-first-pass/`。为降低初始化竞争，已补充 Docker 内 MongoDB ping、容器内连接探测，以及固定 Fixture 的索引初始化与重建顺序。重建镜像后干净基准再次通过 25/25；第二轮完整 80 次取得 79 verified、1 blocked。唯一阻塞场景在补充一次有限数据库重建重试后单独复测通过，保存为 `data/repair-evaluation-retry/`。两轮完整批次与独立复测的结果见 [最终实验记录](final-evaluation.md)。
 
-第三轮完整 80 次记录 79 verified、1 blocked，失败的数据库启动重试保留实际 `exit=14` 和 `oom=false`。独立启动探测 10 次均成功；空库数据目录实际使用 201 MiB，原 256 MiB tmpfs 仅余 56 MiB。为增加受限存储余量，最新 runner 将 MongoDB 数据 tmpfs 调整为 512 MiB、内存 768 MiB、PID 上限 256，保留内部网络和一次环境重试。新资源配置的实际容器复测仍待执行；此前原始第三轮数据单独归档。
+第三轮完整 80 次记录 79 verified、1 blocked，失败的数据库启动重试保留实际 `exit=14` 和 `oom=false`。独立启动探测 10 次均成功；空库数据目录实际使用 201 MiB，原 256 MiB tmpfs 仅余 56 MiB。为增加受限存储余量，最新 runner 将 MongoDB 数据 tmpfs 调整为 512 MiB、内存 768 MiB、PID 上限 256，保留内部网络和一次环境重试。此前原始第三轮数据单独归档。
+
+第四轮使用 `mongo-bounded-storage-v4` 完成实际容器复测。干净基准 25/25 通过且无环境重试；完整矩阵 80/80 verified，修复后累计 2000/2000 项检查通过，无 failed、blocked、cancelled 或环境重试。第三轮阻塞的 `db-pagination / direct` 本轮初始验收 23 通过、2 失败，修复后 25/25 通过。原始结果归档在 `data/repair-evaluation-final-wsl-fourth-pass/`；历史 `exit=14` 的根因尚未由日志完全确认，本轮未复现。
+
+查询感知检索修复后，DeepSeek `deepseek-flash` 先通过四策略小试，再完成真实模型完整矩阵：72/80 verified、8 failed、0 blocked、0 cancelled，环境重试为 0，模型报告总 Token 为 343068。Direct 与 ReAct 各 20/20 verified，RAG 17/20，Multi-Agent 15/20。结果保存在 `data/repair-evaluation-live-final/`，所有失败组合保留原始记录。
 
 如果完整评估中途停止，在原命令末尾追加 `--resume` 可以继续未完成场景。恢复时会校验模型、预算、源码哈希、镜像 ID、策略以及并发数等实验条件。
 

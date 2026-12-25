@@ -132,7 +132,7 @@ def public_scenarios():
     return [{k: s[k] for k in ("id", "category", "task")} for s in scenarios().values()]
 
 
-def compact_context(chunks, max_chars=3600):
+def compact_context(chunks, max_chars=3600, query_terms=()):
     """Preserve actual retrieved source offsets while bounding transmitted context."""
     selected = []
     remaining = max_chars
@@ -141,13 +141,32 @@ def compact_context(chunks, max_chars=3600):
         snippet = chunk["snippet"]
         if remaining <= 0:
             break
-        clipped = snippet[: min(allocation, remaining)]
+        limit = min(allocation, remaining)
+        start = 0
+        if len(snippet) > limit and query_terms:
+            best_score = 0
+            for match in re.finditer(r"[A-Za-z0-9_]+", snippet):
+                term = match.group().lower().removesuffix("s")
+                if term not in query_terms:
+                    continue
+                candidate_start = max(0, min(match.start() - limit // 2, len(snippet) - limit))
+                candidate = snippet[candidate_start : candidate_start + limit]
+                words = {
+                    word.lower().removesuffix("s")
+                    for word in re.findall(r"[A-Za-z0-9_]+", candidate)
+                }
+                score = len(query_terms & words)
+                if score > best_score:
+                    best_score = score
+                    start = candidate_start
+        clipped = snippet[start : start + limit]
+        start_line = chunk["start_line"] + snippet[:start].count("\n")
         selected.append(
             {
                 "file_path": chunk["file_path"],
                 "symbol": chunk["symbol"],
-                "start_line": chunk["start_line"],
-                "end_line": min(chunk["end_line"], chunk["start_line"] + clipped.count("\n")),
+                "start_line": start_line,
+                "end_line": min(chunk["end_line"], start_line + clipped.count("\n")),
                 "snippet": clipped,
                 "retrieval_methods": chunk["retrieval_methods"],
             }
@@ -187,7 +206,7 @@ def repair_retrieve(repo, pid, task, top_k=5, max_chars=3600):
         selected.append(candidate)
         if len(selected) == top_k:
             break
-    return compact_context(selected, max_chars)
+    return compact_context(selected, max_chars, query)
 
 
 def source_snapshot(scenario=None):
